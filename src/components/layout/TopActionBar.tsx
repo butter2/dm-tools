@@ -1,0 +1,143 @@
+import { Link, useLocation } from 'react-router';
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  BookOpen,
+  Menu,
+  Search,
+  Shield,
+  SunMedium,
+  ChevronRight,
+} from 'lucide-react';
+import { db } from '../../db/database';
+import { useUiStore } from '../../store/useUiStore';
+
+export function TopActionBar() {
+  const { pathname } = useLocation();
+  const toggleNav = useUiStore((s) => s.toggleNav);
+  const setSearchOpen = useUiStore((s) => s.setSearchOpen);
+  const setDmScreenOpen = useUiStore((s) => s.setDmScreenOpen);
+  const wakeLockActive = useUiStore((s) => s.wakeLockActive);
+
+  // Extrakce ID pro kontextové breadcrumbs
+  const campaignMatch = pathname.match(/^\/campaigns\/([^/]+)/);
+  const sessionMatch = pathname.match(/^\/sessions\/([^/]+)/);
+  const isSessionEdit = pathname.endsWith('/edit') && Boolean(sessionMatch);
+
+  const activeSession = useLiveQuery(
+    () => (sessionMatch ? db.sessions.get(sessionMatch[1]) : undefined),
+    [sessionMatch?.[1]],
+  );
+
+  const activeCampaignId = campaignMatch?.[1] ?? activeSession?.campaignId;
+  const activeCampaign = useLiveQuery(
+    () => (activeCampaignId ? db.campaigns.get(activeCampaignId) : undefined),
+    [activeCampaignId],
+  );
+
+  return (
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-stone-200 bg-white/95 px-3 backdrop-blur dark:border-stone-800 dark:bg-stone-900/95 sm:px-4">
+      {/* Levá část: Navigace + Breadcrumbs */}
+      <div className="flex min-w-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleNav}
+          aria-label="Otevřít navigaci"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-stone-700 transition hover:bg-stone-100 active:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+
+        <nav
+          aria-label="Drobečková navigace"
+          className="flex min-w-0 items-center gap-1 text-sm"
+        >
+          <Link
+            to="/"
+            className="flex shrink-0 items-center gap-1.5 font-semibold text-stone-900 hover:text-amber-700 dark:text-stone-100 dark:hover:text-amber-400"
+          >
+            <BookOpen className="h-4 w-4 text-amber-600 dark:text-amber-500" />
+            <span className="hidden sm:inline">DM Tools</span>
+          </Link>
+
+          {activeCampaign && (
+            <>
+              <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
+              <Link
+                to={`/campaigns/${activeCampaign.id}`}
+                className="truncate font-medium text-stone-700 hover:text-amber-700 dark:text-stone-300 dark:hover:text-amber-400"
+              >
+                {activeCampaign.name}
+              </Link>
+            </>
+          )}
+
+          {activeSession && (
+            <>
+              <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
+              <span className="truncate font-medium text-stone-900 dark:text-stone-100">
+                {activeSession.title}
+                {isSessionEdit && (
+                  <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                    Editace
+                  </span>
+                )}
+              </span>
+            </>
+          )}
+
+          {pathname.startsWith('/cards') && (
+            <>
+              <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
+              <span className="truncate font-medium text-stone-900 dark:text-stone-100">
+                Karty &amp; Pravidla
+              </span>
+            </>
+          )}
+
+          {pathname === '/settings' && (
+            <>
+              <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
+              <span className="truncate font-medium text-stone-900 dark:text-stone-100">
+                Nastavení
+              </span>
+            </>
+          )}
+        </nav>
+      </div>
+
+      {/* Pravá část: Quick Actions */}
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {wakeLockActive && (
+          <span
+            title="Displej zůstává zapnutý (Screen Wake Lock)"
+            className="flex h-8 items-center gap-1 rounded-full bg-amber-100/80 px-2.5 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
+          >
+            <SunMedium className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Displej aktivní</span>
+          </span>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setSearchOpen(true)}
+          className="flex h-10 items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 text-sm text-stone-600 transition hover:border-stone-300 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-300 dark:hover:border-stone-600 dark:hover:bg-stone-800"
+        >
+          <Search className="h-4 w-4" />
+          <span className="hidden sm:inline">Hledat…</span>
+          <kbd className="hidden rounded border border-stone-300 bg-white px-1.5 py-0.5 text-[11px] font-medium text-stone-500 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-400 md:inline">
+            Ctrl+K
+          </kbd>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setDmScreenOpen(true)}
+          className="flex h-10 items-center gap-1.5 rounded-lg bg-amber-600 px-3 text-sm font-medium text-white shadow-xs transition hover:bg-amber-700 active:bg-amber-800 dark:bg-amber-600 dark:hover:bg-amber-500"
+        >
+          <Shield className="h-4 w-4" />
+          <span className="hidden sm:inline">DM Screen</span>
+        </button>
+      </div>
+    </header>
+  );
+}

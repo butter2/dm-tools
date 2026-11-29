@@ -1,0 +1,348 @@
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  Pencil,
+  Plus,
+  ScrollText,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { db } from '../db/database';
+import {
+  createCampaign,
+  deleteCampaign,
+  updateCampaign,
+} from '../db/repositories';
+import { useSettingsStore } from '../store/useSettingsStore';
+import type { Campaign, Ruleset } from '../types/models';
+
+interface CampaignModalProps {
+  initial?: Campaign | null;
+  onClose: () => void;
+}
+
+function CampaignFormModal({ initial, onClose }: CampaignModalProps) {
+  const defaultRuleset = useSettingsStore((s) => s.defaultRuleset);
+  const [name, setName] = useState(initial?.name ?? '');
+  const [kind, setKind] = useState<'campaign' | 'oneshot'>(
+    initial?.kind ?? 'oneshot',
+  );
+  const [ruleset, setRuleset] = useState<Ruleset>(
+    initial?.ruleset ?? defaultRuleset,
+  );
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || submitting) return;
+    setSubmitting(true);
+    try {
+      if (initial) {
+        await updateCampaign(initial.id, { name, kind, ruleset, description });
+      } else {
+        await createCampaign({ name, kind, ruleset, description });
+      }
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div
+        onClick={onClose}
+        className="fixed inset-0 bg-stone-950/60 backdrop-blur-[1px]"
+      />
+      <form
+        onSubmit={handleSubmit}
+        className="relative z-10 w-full max-w-lg rounded-2xl border border-stone-200 bg-white p-6 shadow-2xl dark:border-stone-700 dark:bg-stone-900"
+      >
+        <div className="flex items-center justify-between border-b border-stone-200 pb-3 dark:border-stone-800">
+          <h2 className="text-lg font-bold">
+            {initial ? 'Upravit kampaň' : 'Nová kampaň / oneshot'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-4">
+          <div>
+            <label className="mb-1 block text-sm font-medium">Název</label>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Např. Stíny nad Mlýnem"
+              className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-stone-700 dark:bg-stone-950"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-sm font-medium">Typ</label>
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-stone-100 p-1 dark:bg-stone-800">
+                {(
+                  [
+                    ['oneshot', 'Oneshot'],
+                    ['campaign', 'Kampaň'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setKind(value)}
+                    className={`rounded-lg py-2 text-xs font-semibold transition ${
+                      kind === value
+                        ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-700 dark:text-stone-100'
+                        : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-sm font-medium">Edice D&amp;D</label>
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-stone-100 p-1 dark:bg-stone-800">
+                {(
+                  [
+                    ['5e-2014', '2014'],
+                    ['5e-2024', '2024'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setRuleset(value)}
+                    className={`rounded-lg py-2 text-xs font-semibold transition ${
+                      ruleset === value
+                        ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-700 dark:text-stone-100'
+                        : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium">
+              Krátký popis <span className="font-normal text-stone-400">(volitelné)</span>
+            </label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="O čem příběh je, úroveň družiny, poznámka k atmosféře…"
+              className="w-full resize-none rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-stone-700 dark:bg-stone-950"
+            />
+          </div>
+        </div>
+
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl px-4 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
+          >
+            Zrušit
+          </button>
+          <button
+            type="submit"
+            disabled={!name.trim() || submitting}
+            className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
+          >
+            {initial ? 'Uložit změny' : 'Vytvořit'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export function CampaignsPage() {
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Campaign | null>(null);
+
+  const data = useLiveQuery(async () => {
+    const [campaigns, sessions] = await Promise.all([
+      db.campaigns.orderBy('updatedAt').reverse().toArray(),
+      db.sessions.toArray(),
+    ]);
+
+    const sessionCounts = new Map<string, number>();
+    for (const s of sessions) {
+      sessionCounts.set(s.campaignId, (sessionCounts.get(s.campaignId) ?? 0) + 1);
+    }
+
+    return { campaigns, sessionCounts };
+  }, []);
+
+  const handleDelete = async (campaign: Campaign) => {
+    const confirmed = window.confirm(
+      `Opravdu smazat „${campaign.name}“ včetně všech jejích sessions a kampaňových karet?`,
+    );
+    if (!confirmed) return;
+    await deleteCampaign(campaign.id);
+  };
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Kampaně &amp; Oneshots
+          </h1>
+          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+            Vyber kampaň pro otevření seznamu sessions a karet, nebo založ nový oneshot.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditing(null);
+            setModalOpen(true);
+          }}
+          className="flex h-11 items-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700 active:bg-amber-800"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Nová kampaň / oneshot</span>
+        </button>
+      </div>
+
+      {data && data.campaigns.length === 0 && (
+        <div className="mt-10 rounded-2xl border border-dashed border-stone-300 bg-white/60 p-10 text-center dark:border-stone-700 dark:bg-stone-900/40">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400">
+            <ScrollText className="h-6 w-6" />
+          </div>
+          <h2 className="mt-4 text-base font-semibold">
+            Zatím tu nemáš žádnou kampaň ani oneshot
+          </h2>
+          <p className="mx-auto mt-1 max-w-md text-sm text-stone-500 dark:text-stone-400">
+            Vytvoř svou první obálku příběhu. U oneshotu se rovnou připraví
+            první session, do které můžeš začít psát scénář.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setModalOpen(true);
+            }}
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-700"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Vytvořit první kampaň</span>
+          </button>
+        </div>
+      )}
+
+      {data && data.campaigns.length > 0 && (
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {data.campaigns.map((campaign) => {
+            const count = data.sessionCounts.get(campaign.id) ?? 0;
+            return (
+              <div
+                key={campaign.id}
+                className="group relative flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-5 shadow-xs transition hover:border-amber-400/80 hover:shadow-md dark:border-stone-800 dark:bg-stone-900 dark:hover:border-amber-600/60"
+              >
+                <Link
+                  to={`/campaigns/${campaign.id}`}
+                  className="block flex-1 focus:outline-none"
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${
+                        campaign.kind === 'oneshot'
+                          ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                      }`}
+                    >
+                      {campaign.kind === 'oneshot' ? (
+                        <Sparkles className="h-3 w-3" />
+                      ) : (
+                        <ScrollText className="h-3 w-3" />
+                      )}
+                      {campaign.kind === 'oneshot' ? 'Oneshot' : 'Kampaň'}
+                    </span>
+                    <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-400">
+                      {campaign.ruleset === '5e-2014' ? '5e 2014' : '5e 2024'}
+                    </span>
+                  </div>
+
+                  <h2 className="mt-3 text-lg font-bold text-stone-900 group-hover:text-amber-700 dark:text-stone-100 dark:group-hover:text-amber-400">
+                    {campaign.name}
+                  </h2>
+
+                  {campaign.description && (
+                    <p className="mt-1.5 line-clamp-2 text-sm text-stone-600 dark:text-stone-400">
+                      {campaign.description}
+                    </p>
+                  )}
+                </Link>
+
+                <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 text-xs text-stone-500 dark:border-stone-800 dark:text-stone-400">
+                  <span>
+                    {count}{' '}
+                    {count === 1
+                      ? 'session'
+                      : count >= 2 && count <= 4
+                        ? 'sessions'
+                        : 'sessions'}
+                  </span>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditing(campaign);
+                        setModalOpen(true);
+                      }}
+                      title="Upravit kampaň"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-stone-800 dark:hover:text-stone-100"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(campaign)}
+                      title="Smazat kampaň"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {modalOpen && (
+        <CampaignFormModal
+          initial={editing}
+          onClose={() => {
+            setModalOpen(false);
+            setEditing(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
