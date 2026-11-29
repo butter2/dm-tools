@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --paper-bg: #faf7f2;
+  --paper-surface: #ffffff;
+  --paper-border: #e7e0d6;
+}
+
+.dark {
+  --paper-bg: #141210;
+  --paper-surface: #1c1917;
+  --paper-border: #292524;
+}
+
+body {
+  background-color: var(--paper-bg);
+}
