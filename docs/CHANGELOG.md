@@ -4,6 +4,30 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
 
 ---
 
+## [Milník 2] — Seznam karet, detail & plnohodnotný editor všech typů karet (2026-12-07)
+
+### Přidáno
+- **Metadata & CRUD karet (`src/components/cards/cardMeta.ts`, `src/db/cardRepository.ts`):**
+  - Barevné štítky, ikony, výchozí struktury dat a normalizace bez diakritiky pro všech 7 typů karet (`monster`, `npc`, `location`, `item`, `spell`, `rule`, `note`).
+  - Plné CRUD operace nad Dexie včetně automatického přepočtu `plainText` pro fulltextové hledání, **Copy-on-Write klonování** (`cloneCard`) do globálního Homebrew nebo konkrétní kampaně a živého připínání na DM Screen (`toggleDmScreenPin`).
+- **Znovupoužitelný `CardRenderer` (`src/components/cards/CardRenderer.tsx`):**
+  - Kompletní D&D 5e stat block pro `monster` (AC, HP, Speed, 6 atributů s modifikátory, Saves, Skills, Resistances/Immunities, Traits, Actions, Bonus Actions, Reactions, Legendary Actions).
+  - Strukturované zobrazení pro `spell` (Level, School, Concentration/Ritual badges, Casting Time, Range, Components, Duration, Classes, At Higher Levels), `npc` (včetně prokliku na propojený stat block), `location` (Read-aloud box + tajemství pro DM), `item`, `rule` (včetně `quickTable`) i `note`.
+  - Připravený režim `compact` a callback `onCardLinkClick` pro plovoucí okna v Milníku 4.
+- **Plnohodnotný editor karet (`src/pages/CardEditPage.tsx`, `src/components/cards/CardFormFields.tsx`):**
+  - Samostatný editor pro `/cards/new` i `/cards/:cardId/edit` podporující všechny typy karet včetně vlastních pravidel a spellů.
+  - Dynamický editor položek (`Traits`, `Actions`…) pro stat blocky, výběr propojeného stat blocku u NPC, interaktivní editor tabulky (`quickTable`) pro pravidla na DM Screen a Copy-on-Write ochrana při úpravě systémových SRD karet.
+- **Obrazovky seznamu & detailu karet:**
+  - `CardListView`: Znovupoužitelný seznam s filtry podle typu karty, edice (`2014` / `2024`) a fulltextovým filtrem (název, aliasy, tagy); klik otevře detail (`/cards/:cardId`), ikona tužky (`✏️`) otevře editor.
+  - `CardsPage`: Globální knihovna karet s přepínačem *Globální kompendium* / *Všechny karty*.
+  - `CardDetailPage`: Plnohodnotný detail karty s tlačítky *Připnout na DM Screen*, *Klonovat* (do Homebrew / kampaně), *Upravit* a *Smazat*.
+  - Oživena záložka **Karty kampaně** v `CampaignDetailPage` včetně zakládání karet přímo do dané kampaně.
+- **Navigace & Vyhledávání:**
+  - Breadcrumbs v `TopActionBar` zobrazují i aktuálně otevřenou/editovanou kartu.
+  - Rychlé vyhledávání (`Ctrl+K`) nově prohledává i všechny karty včetně CZ/EN aliasů.
+
+---
+
 ## [Milník 1] — Základ aplikace, databáze, navigace & Nastavení (2026-11-29)
 
 ### Přidáno

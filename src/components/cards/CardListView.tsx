@@ -1,0 +1,262 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { deleteCard } from '../../db/cardRepository';
+import type { Card, CardType, Ruleset } from '../../types/models';
+import {
+  CARD_TYPES,
+  CARD_TYPE_META,
+  formatSpellLevel,
+  normalizeSearchText,
+} from './cardMeta';
+import { CardTypeIcon } from './CardTypeIcon';
+
+interface CardListViewProps {
+  cards: Card[];
+  newCardUrl: string;
+  newCardLabel?: string;
+  showRulesetFilter?: boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
+}
+
+function getCardSubtitle(card: Card): string {
+  switch (card.type) {
+    case 'monster':
+      return `${card.data.size} ${card.data.creatureType} · AC ${card.data.ac} · HP ${card.data.hp} · CR ${card.data.cr}`;
+    case 'spell':
+      return `${formatSpellLevel(card.data.level, card.data.school)} · ${card.data.castingTime} · ${card.data.range}`;
+    case 'npc':
+      return [card.data.role, card.data.race, card.data.locationLabel]
+        .filter(Boolean)
+        .join(' · ');
+    case 'location':
+      return card.data.region || card.summary || '';
+    case 'item':
+      return [card.data.category, card.data.rarity, card.data.cost]
+        .filter(Boolean)
+        .join(' · ');
+    case 'rule':
+      return card.summary || card.data.category;
+    case 'note':
+      return card.data.category || card.summary || '';
+  }
+}
+
+export function CardListView({
+  cards,
+  newCardUrl,
+  newCardLabel = 'Nová karta',
+  showRulesetFilter = false,
+  emptyTitle = 'Zatím tu nejsou žádné karty',
+  emptyDescription = 'Vytvoř první kartu (NPC, lokaci, stat block, item, spell nebo pravidlo).',
+}: CardListViewProps) {
+  const [selectedType, setSelectedType] = useState<CardType | 'all'>('all');
+  const [selectedRuleset, setSelectedRuleset] = useState<Ruleset | 'all'>('all');
+  const [query, setQuery] = useState('');
+
+  const typeCounts = useMemo(() => {
+    const counts = new Map<CardType, number>();
+    for (const c of cards) {
+      counts.set(c.type, (counts.get(c.type) ?? 0) + 1);
+    }
+    return counts;
+  }, [cards]);
+
+  const filtered = useMemo(() => {
+    const q = normalizeSearchText(query.trim());
+    return cards
+      .filter((card) => {
+        if (selectedType !== 'all' && card.type !== selectedType) return false;
+        if (
+          showRulesetFilter &&
+          selectedRuleset !== 'all' &&
+          card.ruleset !== 'any' &&
+          card.ruleset !== selectedRuleset
+        ) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          normalizeSearchText(card.title).includes(q) ||
+          card.aliases.some((a) => normalizeSearchText(a).includes(q)) ||
+          card.tags.some((t) => normalizeSearchText(t).includes(q)) ||
+          normalizeSearchText(card.plainText).includes(q)
+        );
+      })
+      .sort((a, b) => a.title.localeCompare(b.title, 'cs'));
+  }, [cards, selectedType, selectedRuleset, showRulesetFilter, query]);
+
+  const handleDelete = async (card: Card) => {
+    const ok = window.confirm(`Opravdu smazat kartu „${card.title}“?`);
+    if (!ok) return;
+    await deleteCard(card.id);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Vyhledávání + filtr edice */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filtrovat podle názvu, aliasu, tagu…"
+            className="h-10 w-full rounded-xl border border-stone-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-stone-700 dark:bg-stone-900"
+          />
+        </div>
+
+        {showRulesetFilter && (
+          <div className="flex items-center rounded-xl border border-stone-200 bg-white p-1 text-xs font-semibold dark:border-stone-700 dark:bg-stone-900">
+            {(
+              [
+                ['all', 'Vše'],
+                ['5e-2014', '2014'],
+                ['5e-2024', '2024'],
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setSelectedRuleset(val)}
+                className={`rounded-lg px-2.5 py-1.5 transition ${
+                  selectedRuleset === val
+                    ? 'bg-amber-600 text-white'
+                    : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Filtry podle typu karty */}
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => setSelectedType('all')}
+          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+            selectedType === 'all'
+              ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+              : 'bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700'
+          }`}
+        >
+          Vše ({cards.length})
+        </button>
+
+        {CARD_TYPES.map((type) => {
+          const meta = CARD_TYPE_META[type];
+          const count = typeCounts.get(type) ?? 0;
+          const active = selectedType === type;
+          return (
+            <button
+              key={type}
+              type="button"
+              onClick={() => setSelectedType(type)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                active
+                  ? `${meta.badgeClass} ring-2 ring-amber-500/50`
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700'
+              }`}
+            >
+              <CardTypeIcon type={type} className="h-3.5 w-3.5" />
+              <span>{meta.pluralLabel}</span>
+              <span className="opacity-70">({count})</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Seznam karet */}
+      {cards.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-stone-300 bg-white/60 p-10 text-center dark:border-stone-700 dark:bg-stone-900/40">
+          <h3 className="text-base font-semibold">{emptyTitle}</h3>
+          <p className="mx-auto mt-1 max-w-md text-sm text-stone-500 dark:text-stone-400">
+            {emptyDescription}
+          </p>
+          <Link
+            to={newCardUrl}
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-700"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{newCardLabel}</span>
+          </Link>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-500 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400">
+          Žádná karta neodpovídá zvolenému filtru.
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {filtered.map((card) => {
+            const meta = CARD_TYPE_META[card.type];
+            const subtitle = getCardSubtitle(card);
+            return (
+              <div
+                key={card.id}
+                className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs transition hover:border-amber-400/80 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-amber-600/60"
+              >
+                <Link
+                  to={`/cards/${card.id}`}
+                  className="group flex min-w-0 flex-1 items-center gap-3"
+                >
+                  <div
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${meta.badgeClass}`}
+                  >
+                    <CardTypeIcon type={card.type} className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="truncate font-semibold text-stone-900 group-hover:text-amber-700 dark:text-stone-100 dark:group-hover:text-amber-400">
+                        {card.title}
+                      </h3>
+                      {card.aliases.length > 0 && (
+                        <span className="truncate text-xs text-stone-400">
+                          ({card.aliases[0]})
+                        </span>
+                      )}
+                      {card.ruleset !== 'any' && (
+                        <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-500 dark:bg-stone-800 dark:text-stone-400">
+                          {card.ruleset === '5e-2014' ? '2014' : '2024'}
+                        </span>
+                      )}
+                    </div>
+                    {subtitle && (
+                      <p className="mt-0.5 truncate text-xs text-stone-500 dark:text-stone-400">
+                        {subtitle}
+                      </p>
+                    )}
+                  </div>
+                </Link>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  <Link
+                    to={`/cards/${card.id}/edit`}
+                    title="Upravit kartu"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-stone-600 transition hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700 dark:border-stone-700 dark:text-stone-300 dark:hover:border-amber-600 dark:hover:bg-amber-900/30 dark:hover:text-amber-300"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Link>
+                  {!card.isSystem && (
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(card)}
+                      title="Smazat kartu"
+                      className="flex h-10 w-10 items-center justify-center rounded-xl text-stone-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

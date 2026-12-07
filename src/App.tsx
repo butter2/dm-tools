@@ -5,6 +5,8 @@ import { CampaignDetailPage } from './pages/CampaignDetailPage';
 import { SessionPlayPage } from './pages/SessionPlayPage';
 import { SessionEditPage } from './pages/SessionEditPage';
 import { CardsPage } from './pages/CardsPage';
+import { CardDetailPage } from './pages/CardDetailPage';
+import { CardEditPage } from './pages/CardEditPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 export function App() {
@@ -17,6 +19,9 @@ export function App() {
           <Route path="/sessions/:sessionId" element={<SessionPlayPage />} />
           <Route path="/sessions/:sessionId/edit" element={<SessionEditPage />} />
           <Route path="/cards" element={<CardsPage />} />
+          <Route path="/cards/new" element={<CardEditPage />} />
+          <Route path="/cards/:cardId" element={<CardDetailPage />} />
+          <Route path="/cards/:cardId/edit" element={<CardEditPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

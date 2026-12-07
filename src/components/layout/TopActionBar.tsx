@@ -21,14 +21,26 @@ export function TopActionBar() {
   // Extrakce ID pro kontextové breadcrumbs
   const campaignMatch = pathname.match(/^\/campaigns\/([^/]+)/);
   const sessionMatch = pathname.match(/^\/sessions\/([^/]+)/);
+  const cardMatch = pathname.match(/^\/cards\/([^/]+)/);
   const isSessionEdit = pathname.endsWith('/edit') && Boolean(sessionMatch);
+  const isCardEdit = pathname.endsWith('/edit') && Boolean(cardMatch);
+  const isNewCard = pathname === '/cards/new';
 
   const activeSession = useLiveQuery(
     () => (sessionMatch ? db.sessions.get(sessionMatch[1]) : undefined),
     [sessionMatch?.[1]],
   );
 
-  const activeCampaignId = campaignMatch?.[1] ?? activeSession?.campaignId;
+  const activeCard = useLiveQuery(
+    () =>
+      cardMatch && cardMatch[1] !== 'new'
+        ? db.cards.get(cardMatch[1])
+        : undefined,
+    [cardMatch?.[1]],
+  );
+
+  const activeCampaignId =
+    campaignMatch?.[1] ?? activeSession?.campaignId ?? activeCard?.campaignId ?? undefined;
   const activeCampaign = useLiveQuery(
     () => (activeCampaignId ? db.campaigns.get(activeCampaignId) : undefined),
     [activeCampaignId],
@@ -85,11 +97,37 @@ export function TopActionBar() {
             </>
           )}
 
-          {pathname.startsWith('/cards') && (
+          {pathname.startsWith('/cards') && !activeCampaign && (
+            <>
+              <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
+              <Link
+                to="/cards"
+                className="truncate font-medium text-stone-700 hover:text-amber-700 dark:text-stone-300 dark:hover:text-amber-400"
+              >
+                Karty &amp; Pravidla
+              </Link>
+            </>
+          )}
+
+          {isNewCard && (
             <>
               <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
               <span className="truncate font-medium text-stone-900 dark:text-stone-100">
-                Karty &amp; Pravidla
+                Nová karta
+              </span>
+            </>
+          )}
+
+          {activeCard && (
+            <>
+              <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
+              <span className="truncate font-medium text-stone-900 dark:text-stone-100">
+                {activeCard.title}
+                {isCardEdit && (
+                  <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                    Editace
+                  </span>
+                )}
               </span>
             </>
           )}

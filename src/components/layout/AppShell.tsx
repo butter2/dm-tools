@@ -6,6 +6,11 @@ import { db } from '../../db/database';
 import { useThemeSync } from '../../hooks/useThemeSync';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import { useUiStore } from '../../store/useUiStore';
+import {
+  CARD_TYPE_META,
+  normalizeSearchText,
+} from '../cards/cardMeta';
+import { CardTypeIcon } from '../cards/CardTypeIcon';
 import { TopActionBar } from './TopActionBar';
 import { NavDrawer } from './NavDrawer';
 
@@ -15,29 +20,21 @@ function QuickSearchPlaceholderModal() {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
 
-  const normalized = query
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
+  const normalized = normalizeSearchText(query.trim());
 
   const results = useLiveQuery(async () => {
-    if (!searchOpen) return { campaigns: [], sessions: [] };
-    const [campaigns, sessions] = await Promise.all([
+    if (!searchOpen) return { campaigns: [], sessions: [], cards: [] };
+    const [campaigns, sessions, cards] = await Promise.all([
       db.campaigns.orderBy('updatedAt').reverse().toArray(),
       db.sessions.orderBy('updatedAt').reverse().toArray(),
+      db.cards.orderBy('updatedAt').reverse().toArray(),
     ]);
-
-    const norm = (str: string) =>
-      str
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
 
     if (!normalized) {
       return {
-        campaigns: campaigns.slice(0, 5),
-        sessions: sessions.slice(0, 5),
+        campaigns: campaigns.slice(0, 4),
+        sessions: sessions.slice(0, 4),
+        cards: cards.slice(0, 6),
       };
     }
 
@@ -45,18 +42,29 @@ function QuickSearchPlaceholderModal() {
       campaigns: campaigns
         .filter(
           (c) =>
-            norm(c.name).includes(normalized) ||
-            (c.description && norm(c.description).includes(normalized)),
+            normalizeSearchText(c.name).includes(normalized) ||
+            (c.description &&
+              normalizeSearchText(c.description).includes(normalized)),
         )
-        .slice(0, 6),
+        .slice(0, 5),
       sessions: sessions
         .filter(
           (s) =>
-            norm(s.title).includes(normalized) ||
-            norm(s.plainText).includes(normalized) ||
-            (s.summary && norm(s.summary).includes(normalized)),
+            normalizeSearchText(s.title).includes(normalized) ||
+            normalizeSearchText(s.plainText).includes(normalized) ||
+            (s.summary && normalizeSearchText(s.summary).includes(normalized)),
         )
-        .slice(0, 8),
+        .slice(0, 6),
+      cards: cards
+        .filter(
+          (card) =>
+            normalizeSearchText(card.title).includes(normalized) ||
+            card.aliases.some((a) =>
+              normalizeSearchText(a).includes(normalized),
+            ) ||
+            normalizeSearchText(card.plainText).includes(normalized),
+        )
+        .slice(0, 10),
     };
   }, [searchOpen, normalized]);
 
@@ -80,7 +88,7 @@ function QuickSearchPlaceholderModal() {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Hledat kampaně, sessions… (karty a pravidla přibudou v dalších milnících)"
+            placeholder="Hledat karty, pravidla, kampaně i texty sessions…"
             className="w-full bg-transparent text-sm text-stone-900 outline-none placeholder:text-stone-400 dark:text-stone-100"
           />
           <button
@@ -93,6 +101,44 @@ function QuickSearchPlaceholderModal() {
         </div>
 
         <div className="max-h-[60vh] overflow-y-auto p-3 space-y-4">
+          {results && results.cards.length > 0 && (
+            <div>
+              <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wider text-stone-400">
+                Karty &amp; Pravidla
+              </div>
+              <div className="space-y-1">
+                {results.cards.map((card) => {
+                  const meta = CARD_TYPE_META[card.type];
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() => {
+                        setSearchOpen(false);
+                        navigate(`/cards/${card.id}`);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-stone-100 dark:hover:bg-stone-800"
+                    >
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${meta.badgeClass}`}
+                      >
+                        <CardTypeIcon type={card.type} className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="truncate font-medium">{card.title}</span>
+                      {card.aliases.length > 0 && (
+                        <span className="truncate text-xs text-stone-400">
+                          ({card.aliases[0]})
+                        </span>
+                      )}
+                      <span className="ml-auto shrink-0 text-xs text-stone-400">
+                        {meta.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {results && results.campaigns.length > 0 && (
             <div>
               <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wider text-stone-400">
@@ -152,6 +198,7 @@ function QuickSearchPlaceholderModal() {
           )}
 
           {results &&
+            results.cards.length === 0 &&
             results.campaigns.length === 0 &&
             results.sessions.length === 0 && (
               <div className="py-8 text-center text-sm text-stone-500 dark:text-stone-400">

@@ -19,6 +19,7 @@ import {
   deleteSession,
   moveSessionOrder,
 } from '../db/repositories';
+import { CardListView } from '../components/cards/CardListView';
 import type { Session } from '../types/models';
 
 function NewSessionModal({
@@ -130,12 +131,12 @@ export function CampaignDetailPage() {
 
   const data = useLiveQuery(async () => {
     if (!campaignId) return null;
-    const [campaign, sessions, cardCount] = await Promise.all([
+    const [campaign, sessions, cards] = await Promise.all([
       db.campaigns.get(campaignId),
       db.sessions.where('campaignId').equals(campaignId).sortBy('order'),
-      db.cards.where('campaignId').equals(campaignId).count(),
+      db.cards.where('campaignId').equals(campaignId).toArray(),
     ]);
-    return { campaign, sessions, cardCount };
+    return { campaign, sessions, cards };
   }, [campaignId]);
 
   if (data === undefined) {
@@ -163,7 +164,7 @@ export function CampaignDetailPage() {
     );
   }
 
-  const { campaign, sessions, cardCount } = data;
+  const { campaign, sessions, cards } = data;
 
   const handleDeleteSession = async (session: Session) => {
     const ok = window.confirm(`Opravdu smazat session „${session.title}“?`);
@@ -194,7 +195,7 @@ export function CampaignDetailPage() {
           )}
         </div>
 
-        {activeTab === 'sessions' && (
+        {activeTab === 'sessions' ? (
           <button
             type="button"
             onClick={() => setNewSessionOpen(true)}
@@ -203,6 +204,14 @@ export function CampaignDetailPage() {
             <Plus className="h-4 w-4" />
             <span>Nová session</span>
           </button>
+        ) : (
+          <Link
+            to={`/cards/new?scope=campaign&campaignId=${campaign.id}`}
+            className="flex h-11 items-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Nová karta kampaně</span>
+          </Link>
         )}
       </div>
 
@@ -231,7 +240,7 @@ export function CampaignDetailPage() {
           }`}
         >
           <Layers className="h-4 w-4" />
-          <span>Karty kampaně ({cardCount})</span>
+          <span>Karty kampaně ({cards.length})</span>
         </button>
       </div>
 
@@ -342,16 +351,16 @@ export function CampaignDetailPage() {
         </div>
       )}
 
-      {/* Obsah záložky: Karty kampaně (připraveno pro Milník 2) */}
+      {/* Obsah záložky: Karty kampaně */}
       {activeTab === 'cards' && (
-        <div className="mt-6 rounded-2xl border border-dashed border-stone-300 bg-white/60 p-10 text-center dark:border-stone-700 dark:bg-stone-900/40">
-          <Layers className="mx-auto h-8 w-8 text-stone-400" />
-          <h2 className="mt-3 text-base font-semibold">Karty kampaně</h2>
-          <p className="mx-auto mt-1 max-w-md text-sm text-stone-500 dark:text-stone-400">
-            Zde budou všechna NPC, lokace, itemy, stat blocky a poznámky
-            patřící do „{campaign.name}“. Plnou správu a editor karet doděláme
-            v Milníku 2.
-          </p>
+        <div className="mt-5">
+          <CardListView
+            cards={cards}
+            newCardUrl={`/cards/new?scope=campaign&campaignId=${campaign.id}`}
+            newCardLabel="Vytvořit první kartu kampaně"
+            emptyTitle={`V kampani „${campaign.name}“ zatím nejsou žádné karty`}
+            emptyDescription="Přidej NPC, lokace, itemy, vlastní příšery nebo poznámky, které pak snadno prolinkuješ přes @ do scénářů sessions."
+          />
         </div>
       )}
 
