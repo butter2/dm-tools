@@ -70,12 +70,13 @@ Všechna ID používají UUID (`crypto.randomUUID()`), aby při budoucím slučo
 export type Ruleset = '5e-2014' | '5e-2024';
 
 export type CardType =
-  | 'creature' // Sjednocená karta Postavy / Tvora (NPC i Monster s volitelnými sekcemi)
-  | 'location'
-  | 'item'
-  | 'spell'
-  | 'rule'
-  | 'note';
+  | 'creature' // Postava / Tvor (Roleplay + základní staty + napojené karty)
+  | 'ability'  // Schopnost / Akce (Claws, Multiattack, Pack Tactics, Parry, Breath…)
+  | 'item'     // Předmět (s volitelným bojovým profilem Zbraně)
+  | 'spell'    // Kouzlo
+  | 'location' // Lokace
+  | 'rule'     // Pravidlo / Condition / DM Screen tabulka
+  | 'note';    // Poznámka / Lore
 
 /** TipTap / ProseMirror JSON dokument */
 export type RichTextDoc = Record<string, unknown>;
@@ -181,9 +182,10 @@ Pro jednotlivé typy karet rozšíříme `BaseCard` diskriminovanou unií (`Card
 ```ts
 export type Card =
   | (BaseCard & { type: 'creature'; data: CreatureData })
+  | (BaseCard & { type: 'ability'; data: AbilityData })
+  | (BaseCard & { type: 'item'; data: ItemData })
   | (BaseCard & { type: 'spell'; data: SpellData })
   | (BaseCard & { type: 'location'; data: LocationData })
-  | (BaseCard & { type: 'item'; data: ItemData })
   | (BaseCard & { type: 'rule'; data: RuleData })
   | (BaseCard & { type: 'note'; data: NoteData });
 ```

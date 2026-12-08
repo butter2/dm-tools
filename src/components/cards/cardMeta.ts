@@ -1,5 +1,10 @@
 import type {
-  AttackKind,
+  AbilityAttackSpec,
+  AbilityData,
+  AbilitySaveSpec,
+  AbilityScoreKey,
+  ActionSlot,
+  AttackAbility,
   Card,
   CardType,
   CreatureData,
@@ -11,7 +16,9 @@ import type {
   RuleData,
   SpellData,
   StatBlockData,
+  WeaponProfile,
 } from '../../types/models';
+import { formatSigned, getAbilityModifier } from '../../services/dndMath';
 
 export interface CardTypeMeta {
   type: CardType;
@@ -25,9 +32,10 @@ export interface CardTypeMeta {
 
 export const CARD_TYPES: CardType[] = [
   'creature',
-  'location',
+  'ability',
   'item',
   'spell',
+  'location',
   'rule',
   'note',
 ];
@@ -44,16 +52,16 @@ export const CARD_TYPE_META: Record<CardType, CardTypeMeta> = {
     accentBorderClass: 'border-t-rose-600 dark:border-t-rose-500',
     dotClass: 'bg-rose-500',
   },
-  location: {
-    type: 'location',
-    label: 'Lokace',
-    pluralLabel: 'Lokace',
+  ability: {
+    type: 'ability',
+    label: 'Schopnost / Akce',
+    pluralLabel: 'Schopnosti & Akce',
     badgeClass:
-      'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+      'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300',
     pillClass:
-      'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800/70',
-    accentBorderClass: 'border-t-emerald-600 dark:border-t-emerald-500',
-    dotClass: 'bg-emerald-500',
+      'bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100 dark:bg-orange-950/60 dark:text-orange-200 dark:border-orange-800/70',
+    accentBorderClass: 'border-t-orange-600 dark:border-t-orange-500',
+    dotClass: 'bg-orange-500',
   },
   item: {
     type: 'item',
@@ -76,6 +84,17 @@ export const CARD_TYPE_META: Record<CardType, CardTypeMeta> = {
       'bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-100 dark:bg-purple-950/60 dark:text-purple-200 dark:border-purple-800/70',
     accentBorderClass: 'border-t-purple-600 dark:border-t-purple-500',
     dotClass: 'bg-purple-500',
+  },
+  location: {
+    type: 'location',
+    label: 'Lokace',
+    pluralLabel: 'Lokace',
+    badgeClass:
+      'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+    pillClass:
+      'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800/70',
+    accentBorderClass: 'border-t-emerald-600 dark:border-t-emerald-500',
+    dotClass: 'bg-emerald-500',
   },
   rule: {
     type: 'rule',
@@ -100,6 +119,34 @@ export const CARD_TYPE_META: Record<CardType, CardTypeMeta> = {
     dotClass: 'bg-teal-500',
   },
 };
+
+export const ACTION_SLOTS: Array<{ value: ActionSlot; label: string; sectionTitle: string }> = [
+  { value: 'trait', label: 'Trait / Pasivní schopnost', sectionTitle: 'Traits' },
+  { value: 'action', label: 'Action', sectionTitle: 'Actions' },
+  { value: 'bonus-action', label: 'Bonus Action', sectionTitle: 'Bonus Actions' },
+  { value: 'reaction', label: 'Reaction', sectionTitle: 'Reactions' },
+  { value: 'legendary', label: 'Legendary Action', sectionTitle: 'Legendary Actions' },
+];
+
+export const ABILITY_SCORES: Array<{ value: AbilityScoreKey; label: string }> = [
+  { value: 'str', label: 'STR' },
+  { value: 'dex', label: 'DEX' },
+  { value: 'con', label: 'CON' },
+  { value: 'int', label: 'INT' },
+  { value: 'wis', label: 'WIS' },
+  { value: 'cha', label: 'CHA' },
+];
+
+export const ATTACK_ABILITY_OPTIONS: Array<{ value: AttackAbility; label: string }> = [
+  { value: 'str', label: 'STR' },
+  { value: 'dex', label: 'DEX' },
+  { value: 'finesse', label: 'Finesse (vyšší ze STR / DEX)' },
+  { value: 'spellcasting', label: 'Spellcasting Ability postavy' },
+  { value: 'con', label: 'CON' },
+  { value: 'int', label: 'INT' },
+  { value: 'wis', label: 'WIS' },
+  { value: 'cha', label: 'CHA' },
+];
 
 export const RULE_CATEGORIES: Array<{
   value: RuleData['category'];
@@ -144,7 +191,10 @@ export const ITEM_RARITIES = [
   'Varies',
 ];
 
-export const ATTACK_KINDS: Array<{ value: AttackKind; label: string }> = [
+export const ATTACK_KINDS: Array<{
+  value: AbilityAttackSpec['kind'];
+  label: string;
+}> = [
   { value: 'melee-weapon', label: 'Melee Weapon Attack' },
   { value: 'ranged-weapon', label: 'Ranged Weapon Attack' },
   { value: 'melee-spell', label: 'Melee Spell Attack' },
@@ -168,8 +218,7 @@ export const DAMAGE_TYPES = [
 ];
 
 export function formatAbilityModifier(score: number): string {
-  const mod = Math.floor((score - 10) / 2);
-  return mod >= 0 ? `+${mod}` : `${mod}`;
+  return formatSigned(getAbilityModifier(score));
 }
 
 export function formatSpellLevel(level: number, school: string): string {
@@ -217,11 +266,6 @@ export function createDefaultStatBlock(): StatBlockData {
     senses: 'passive Perception 10',
     languages: 'Common',
     cr: '1/4 (50 XP)',
-    traits: [],
-    actions: [],
-    bonusActions: [],
-    reactions: [],
-    legendaryActions: [],
   };
 }
 
@@ -232,6 +276,42 @@ export function createDefaultRoleplay(): RoleplaySection {
     appearance: '',
     motivation: '',
     secret: '',
+  };
+}
+
+export function createDefaultWeaponProfile(): WeaponProfile {
+  return {
+    attackKind: 'melee-weapon',
+    ability: 'str',
+    damageDice: '1d8',
+    damageType: 'slashing',
+    reachOrRange: '5 ft.',
+    magicBonus: 0,
+    extraDamage: '',
+    addAbilityModToDamage: true,
+  };
+}
+
+export function createDefaultAbilityAttack(): AbilityAttackSpec {
+  return {
+    kind: 'melee-weapon',
+    ability: 'str',
+    reachOrRange: '5 ft.',
+    damageDice: '2d6',
+    damageType: 'slashing',
+    bonus: 0,
+    extraDamage: '',
+    addAbilityModToDamage: true,
+  };
+}
+
+export function createDefaultAbilitySave(): AbilitySaveSpec {
+  return {
+    dcAbility: 'con',
+    targetSave: 'dex',
+    damageDice: '4d6',
+    damageType: 'fire',
+    halfOnSuccess: true,
   };
 }
 
@@ -271,9 +351,10 @@ export function extractPlainTextFromRichDoc(doc: RichTextDoc | undefined): strin
 }
 
 export function createDefaultCardData(type: 'creature'): CreatureData;
+export function createDefaultCardData(type: 'ability'): AbilityData;
+export function createDefaultCardData(type: 'item'): ItemData;
 export function createDefaultCardData(type: 'spell'): SpellData;
 export function createDefaultCardData(type: 'location'): LocationData;
-export function createDefaultCardData(type: 'item'): ItemData;
 export function createDefaultCardData(type: 'rule'): RuleData;
 export function createDefaultCardData(type: 'note'): NoteData;
 export function createDefaultCardData(type: CardType): Card['data'];
@@ -285,7 +366,24 @@ export function createDefaultCardData(type: CardType): Card['data'] {
         statBlockMode: 'none',
         locationCardIds: [],
         itemCardIds: [],
+        abilityCardIds: [],
         spellCardIds: [],
+      };
+    case 'ability':
+      return {
+        slot: 'action',
+        usage: '',
+        mechanic: 'attack',
+        attack: createDefaultAbilityAttack(),
+      };
+    case 'item':
+      return {
+        category: 'Weapon',
+        rarity: '',
+        attunement: false,
+        cost: '',
+        weight: '',
+        properties: '',
       };
     case 'spell':
       return {
@@ -306,15 +404,6 @@ export function createDefaultCardData(type: CardType): Card['data'] {
         secretsAndTraps: '',
         creatureCardIds: [],
         itemCardIds: [],
-      };
-    case 'item':
-      return {
-        category: 'Adventuring Gear',
-        rarity: '',
-        attunement: false,
-        cost: '',
-        weight: '',
-        properties: '',
       };
     case 'rule':
       return {
@@ -350,20 +439,24 @@ export function buildCardPlainText(card: Card): string {
       }
       const sb = card.data.statBlock;
       if (card.data.statBlockMode === 'inline' && sb) {
-        const entryText = (e: { name: string; description: string; attack?: { damage: string; damageType: string; toHit: string } }) =>
-          `${e.name} ${e.attack ? `${e.attack.toHit} ${e.attack.damage} ${e.attack.damageType}` : ''} ${e.description}`;
         chunks.push(
           sb.size,
           sb.creatureType,
           sb.cr,
           sb.senses ?? '',
           sb.languages ?? '',
-          ...sb.traits.map(entryText),
-          ...sb.actions.map(entryText),
-          ...(sb.bonusActions ?? []).map(entryText),
-          ...(sb.reactions ?? []).map(entryText),
-          ...(sb.legendaryActions ?? []).map(entryText),
         );
+      }
+      break;
+    }
+    case 'ability': {
+      const d = card.data;
+      chunks.push(d.slot, d.usage ?? '');
+      if (d.attack) {
+        chunks.push(d.attack.damageDice, d.attack.damageType, d.attack.ability);
+      }
+      if (d.save) {
+        chunks.push(d.save.targetSave, d.save.damageDice ?? '', d.save.damageType ?? '');
       }
       break;
     }
@@ -392,6 +485,8 @@ export function buildCardPlainText(card: Card): string {
         d.rarity ?? '',
         d.cost ?? '',
         d.properties ?? '',
+        d.weapon?.damageDice ?? '',
+        d.weapon?.damageType ?? '',
       );
       break;
     }
@@ -399,10 +494,7 @@ export function buildCardPlainText(card: Card): string {
       const d = card.data;
       chunks.push(d.category);
       if (d.quickTable) {
-        chunks.push(
-          ...d.quickTable.headers,
-          ...d.quickTable.rows.flat(),
-        );
+        chunks.push(...d.quickTable.headers, ...d.quickTable.rows.flat());
       }
       break;
     }

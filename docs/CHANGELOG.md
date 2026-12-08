@@ -4,6 +4,23 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
 
 ---
 
+## [Milník 2.6] — Stavebnicový systém karet & automatický D&D 5e přepočet (2026-12-08)
+
+### Změněno & Přidáno
+- **Kompoziční (stavebnicový) model karet (`src/types/models.ts`, `src/db/database.ts`):**
+  - Zjednodušena databáze na čistou `dm-tools` v1 (bez historických migrací).
+  - Přidán nový typ karty **`ability` („Schopnost / Akce“)** se slotem (`Trait`, `Action`, `Bonus Action`, `Reaction`, `Legendary Action`), volitelným `usage` (`Recharge 5–6`, `3/Day`…) a mechanikou (`Jen popis` / `Útok` / `Save DC`).
+  - Rozšířena karta **`item`** o volitelný **Profil zbraně (`WeaponProfile`)**: `Melee/Ranged`, atribut (`STR`/`DEX`/`Finesse`), `damageDice`, `damageType`, `versatileDice`, `reachOrRange`, `magicBonus` (`+0` až `+3`) a `extraDamage`.
+  - Z karty **`creature` („Postava / Tvor“)** odstraněno ruční vypisování seznamů Traits/Actions/Reactions — postava drží jen základní jádro (Roleplay + základní staty + CR/PB + `Spellcasting Ability`) a napojené karty (`itemCardIds`, `abilityCardIds`, `spellCardIds`, `locationCardIds`). Při použití šablony navíc automaticky dědí i její připojené karty a přičítá vlastní.
+- **Výpočetní D&D 5e engine (`src/services/dndMath.ts`):**
+  - Automatický výpočet `Proficiency Bonus` z CR (s možností ručního přepsání).
+  - Automatický přepočet **`To Hit`** (`mod + PB + bonus`) a **`Damage`** (`dice + mod + bonus`, u `Finesse` bere automaticky vyšší ze STR/DEX) pro všechny připojené zbraně i útočné schopnosti.
+  - Automatický přepočet **`Save DC`** (`8 + PB + mod`) pro schopnosti se záchranným hodem i **`Spell Save DC` + `Spell Attack Bonus`** pro kouzla postavy.
+- **Živé skládání stat blocku v `CardRenderer.tsx`:**
+  - Karta postavy/tvora automaticky roztřídí připojené zbraně do **Actions**, schopnosti podle jejich slotu do **Traits / Actions / Bonus Actions / Reactions / Legendary Actions**, spelly do **Spellcasting** (seřazené podle levelu) a nezbraňové itemy do **Ostatního vybavení**. Každá položka je klikatelným odkazem na zdrojovou kartu.
+
+---
+
 ## [Milník 2.5] — Sjednocená karta `Postava / Tvor` & provázání karet (2026-12-08)
 
 ### Změněno & Přidáno

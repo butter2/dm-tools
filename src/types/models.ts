@@ -2,11 +2,21 @@ export type Ruleset = '5e-2014' | '5e-2024';
 
 export type CardType =
   | 'creature'
-  | 'location'
+  | 'ability'
   | 'item'
   | 'spell'
+  | 'location'
   | 'rule'
   | 'note';
+
+export type AbilityScoreKey = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
+export type AttackAbility = AbilityScoreKey | 'finesse' | 'spellcasting';
+export type ActionSlot =
+  | 'trait'
+  | 'action'
+  | 'bonus-action'
+  | 'reaction'
+  | 'legendary';
 
 /** TipTap / ProseMirror JSON document */
 export type RichTextDoc = Record<string, unknown>;
@@ -62,27 +72,11 @@ export interface SessionRuntimeState {
   updatedAt: string;
 }
 
-export type AttackKind =
-  | 'melee-weapon'
-  | 'ranged-weapon'
-  | 'melee-spell'
-  | 'ranged-spell';
-
-export interface AttackSpec {
-  kind: AttackKind;
-  toHit: string;
-  reachOrRange: string;
-  damage: string;
-  damageType: string;
-  extraDamage?: string;
-}
-
-export interface NamedEntry {
-  name: string;
-  description: string;
-  attack?: AttackSpec;
-}
-
+/**
+ * Čisté jádro statistik Postavy / Tvora.
+ * Veškeré útoky, akce, reakce, traity a kouzla se skládají z připojených karet
+ * (Itemy se zbraní, Schopnosti / Akce, Spelly) a automaticky se přepočítávají.
+ */
 export interface StatBlockData {
   size: string;
   creatureType: string;
@@ -91,14 +85,10 @@ export interface StatBlockData {
   hp: string;
   maxHpNumeric?: number;
   speed: string;
-  abilities: {
-    str: number;
-    dex: number;
-    con: number;
-    int: number;
-    wis: number;
-    cha: number;
-  };
+  abilities: Record<AbilityScoreKey, number>;
+  cr: string;
+  proficiencyBonus?: number;
+  spellcastingAbility?: 'int' | 'wis' | 'cha';
   savingThrows?: string;
   skills?: string;
   vulnerabilities?: string;
@@ -107,12 +97,6 @@ export interface StatBlockData {
   conditionImmunities?: string;
   senses?: string;
   languages?: string;
-  cr: string;
-  traits: NamedEntry[];
-  actions: NamedEntry[];
-  bonusActions?: NamedEntry[];
-  reactions?: NamedEntry[];
-  legendaryActions?: NamedEntry[];
 }
 
 export interface RoleplaySection {
@@ -125,10 +109,6 @@ export interface RoleplaySection {
 
 export type StatBlockMode = 'none' | 'inline' | 'template';
 
-/**
- * Sjednocená karta Postavy / Tvora (NPC i Monster).
- * Každá sekce je volitelná, navíc podporuje přímé vazby na Lokace, Itemy a Spelly.
- */
 export interface CreatureData {
   roleplay?: RoleplaySection;
   statBlockMode: StatBlockMode;
@@ -136,7 +116,65 @@ export interface CreatureData {
   statBlockTemplateId?: string;
   locationCardIds?: string[];
   itemCardIds?: string[];
+  abilityCardIds?: string[];
   spellCardIds?: string[];
+}
+
+export type AbilityMechanicKind = 'none' | 'attack' | 'save';
+
+export interface AbilityAttackSpec {
+  kind: 'melee-weapon' | 'ranged-weapon' | 'melee-spell' | 'ranged-spell';
+  ability: AttackAbility;
+  reachOrRange: string;
+  damageDice: string;
+  damageType: string;
+  bonus?: number;
+  extraDamage?: string;
+  addAbilityModToDamage?: boolean;
+  fixedToHit?: number;
+}
+
+export interface AbilitySaveSpec {
+  dcAbility: AttackAbility;
+  targetSave: AbilityScoreKey;
+  damageDice?: string;
+  damageType?: string;
+  halfOnSuccess?: boolean;
+  fixedDc?: number;
+}
+
+/**
+ * Karta Schopnosti / Akce (Claws, Bite, Multiattack, Pack Tactics, Nimble Escape,
+ * Parry, Fire Breath, Legendary Resistance…).
+ */
+export interface AbilityData {
+  slot: ActionSlot;
+  usage?: string;
+  mechanic: AbilityMechanicKind;
+  attack?: AbilityAttackSpec;
+  save?: AbilitySaveSpec;
+}
+
+export interface WeaponProfile {
+  attackKind: 'melee-weapon' | 'ranged-weapon';
+  ability: 'str' | 'dex' | 'finesse';
+  damageDice: string;
+  damageType: string;
+  versatileDice?: string;
+  reachOrRange: string;
+  magicBonus?: number;
+  extraDamage?: string;
+  addAbilityModToDamage?: boolean;
+}
+
+export interface ItemData {
+  category?: string;
+  rarity?: string;
+  attunement?: boolean;
+  cost?: string;
+  weight?: string;
+  properties?: string;
+  weapon?: WeaponProfile;
 }
 
 export interface SpellData {
@@ -158,15 +196,6 @@ export interface LocationData {
   secretsAndTraps?: string;
   creatureCardIds?: string[];
   itemCardIds?: string[];
-}
-
-export interface ItemData {
-  category?: string;
-  rarity?: string;
-  attunement?: boolean;
-  cost?: string;
-  weight?: string;
-  properties?: string;
 }
 
 export interface RuleData {
@@ -209,9 +238,10 @@ export interface BaseCard {
 
 export type Card =
   | (BaseCard & { type: 'creature'; data: CreatureData })
+  | (BaseCard & { type: 'ability'; data: AbilityData })
+  | (BaseCard & { type: 'item'; data: ItemData })
   | (BaseCard & { type: 'spell'; data: SpellData })
   | (BaseCard & { type: 'location'; data: LocationData })
-  | (BaseCard & { type: 'item'; data: ItemData })
   | (BaseCard & { type: 'rule'; data: RuleData })
   | (BaseCard & { type: 'note'; data: NoteData });
 
@@ -240,7 +270,7 @@ export interface AppSettings {
 }
 
 export interface BackupFile {
-  schemaVersion: 2;
+  schemaVersion: 3;
   exportedAt: string;
   scope: 'full' | 'campaign' | 'rule-pack';
   campaigns: Campaign[];

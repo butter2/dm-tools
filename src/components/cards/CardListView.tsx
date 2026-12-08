@@ -4,6 +4,7 @@ import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { deleteCard } from '../../db/cardRepository';
 import type { Card, CardType, Ruleset } from '../../types/models';
 import {
+  ACTION_SLOTS,
   CARD_TYPES,
   CARD_TYPE_META,
   formatSpellLevel,
@@ -40,18 +41,39 @@ function getCardSubtitle(card: Card): string {
       const linksCount =
         (card.data.locationCardIds?.length ?? 0) +
         (card.data.itemCardIds?.length ?? 0) +
+        (card.data.abilityCardIds?.length ?? 0) +
         (card.data.spellCardIds?.length ?? 0);
       if (linksCount > 0) parts.push(`${linksCount} vazeb`);
+      return parts.join(' · ');
+    }
+    case 'ability': {
+      const slotLabel =
+        ACTION_SLOTS.find((s) => s.value === card.data.slot)?.sectionTitle ??
+        card.data.slot;
+      const parts = [slotLabel];
+      if (card.data.usage) parts.push(card.data.usage);
+      if (card.data.mechanic === 'attack' && card.data.attack) {
+        parts.push(
+          `${card.data.attack.damageDice} ${card.data.attack.damageType}`,
+        );
+      } else if (card.data.mechanic === 'save' && card.data.save) {
+        parts.push(`${card.data.save.targetSave.toUpperCase()} save`);
+      }
       return parts.join(' · ');
     }
     case 'spell':
       return `${formatSpellLevel(card.data.level, card.data.school)} · ${card.data.castingTime} · ${card.data.range}`;
     case 'location':
       return card.data.region || card.summary || '';
-    case 'item':
-      return [card.data.category, card.data.rarity, card.data.cost]
-        .filter(Boolean)
-        .join(' · ');
+    case 'item': {
+      const parts = [card.data.category, card.data.rarity, card.data.cost];
+      if (card.data.weapon) {
+        parts.push(
+          `${card.data.weapon.damageDice} ${card.data.weapon.damageType}`,
+        );
+      }
+      return parts.filter(Boolean).join(' · ');
+    }
     case 'rule':
       return card.summary || card.data.category;
     case 'note':

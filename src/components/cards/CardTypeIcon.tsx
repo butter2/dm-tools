@@ -6,6 +6,7 @@ import {
   Sparkles,
   StickyNote,
   UserRound,
+  Zap,
 } from 'lucide-react';
 import type { CardType } from '../../types/models';
 
@@ -25,6 +26,8 @@ export function CardTypeIcon({
       ) : (
         <UserRound className={className} />
       );
+    case 'ability':
+      return <Zap className={className} />;
     case 'location':
       return <MapPin className={className} />;
     case 'item':
