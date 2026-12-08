@@ -5,22 +5,26 @@ import {
   Skull,
   Sparkles,
   StickyNote,
-  User,
+  UserRound,
 } from 'lucide-react';
 import type { CardType } from '../../types/models';
 
 export function CardTypeIcon({
   type,
   className = 'h-4 w-4',
+  monsterVariant = false,
 }: {
   type: CardType;
   className?: string;
+  monsterVariant?: boolean;
 }) {
   switch (type) {
-    case 'monster':
-      return <Skull className={className} />;
-    case 'npc':
-      return <User className={className} />;
+    case 'creature':
+      return monsterVariant ? (
+        <Skull className={className} />
+      ) : (
+        <UserRound className={className} />
+      );
     case 'location':
       return <MapPin className={className} />;
     case 'item':

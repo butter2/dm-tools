@@ -1,14 +1,15 @@
 import type {
   Card,
   CardType,
+  CreatureData,
   ItemData,
   LocationData,
-  MonsterData,
   NoteData,
-  NpcData,
   RichTextDoc,
+  RoleplaySection,
   RuleData,
   SpellData,
+  StatBlockData,
 } from '../../types/models';
 
 export interface CardTypeMeta {
@@ -22,8 +23,7 @@ export interface CardTypeMeta {
 }
 
 export const CARD_TYPES: CardType[] = [
-  'monster',
-  'npc',
+  'creature',
   'location',
   'item',
   'spell',
@@ -32,27 +32,16 @@ export const CARD_TYPES: CardType[] = [
 ];
 
 export const CARD_TYPE_META: Record<CardType, CardTypeMeta> = {
-  monster: {
-    type: 'monster',
-    label: 'Monster',
-    pluralLabel: 'Monstra',
+  creature: {
+    type: 'creature',
+    label: 'Postava / Tvor',
+    pluralLabel: 'Postavy & Tvorové',
     badgeClass:
-      'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+      'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
     pillClass:
-      'bg-red-50 text-red-800 border-red-200 hover:bg-red-100 dark:bg-red-950/60 dark:text-red-200 dark:border-red-800/70',
-    accentBorderClass: 'border-t-red-600 dark:border-t-red-500',
-    dotClass: 'bg-red-500',
-  },
-  npc: {
-    type: 'npc',
-    label: 'NPC',
-    pluralLabel: 'NPC',
-    badgeClass:
-      'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
-    pillClass:
-      'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-800/70',
-    accentBorderClass: 'border-t-blue-600 dark:border-t-blue-500',
-    dotClass: 'bg-blue-500',
+      'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-800/70',
+    accentBorderClass: 'border-t-rose-600 dark:border-t-rose-500',
+    dotClass: 'bg-rose-500',
   },
   location: {
     type: 'location',
@@ -173,6 +162,55 @@ export function normalizeSearchText(str: string): string {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
+export function hasRoleplayContent(rp?: RoleplaySection): boolean {
+  if (!rp) return false;
+  return Boolean(
+    rp.role?.trim() ||
+      rp.race?.trim() ||
+      rp.appearance?.trim() ||
+      rp.motivation?.trim() ||
+      rp.secret?.trim(),
+  );
+}
+
+export function hasStatBlock(data: CreatureData): boolean {
+  return (
+    (data.statBlockMode === 'inline' && Boolean(data.statBlock)) ||
+    (data.statBlockMode === 'template' && Boolean(data.statBlockTemplateId))
+  );
+}
+
+export function createDefaultStatBlock(): StatBlockData {
+  return {
+    size: 'Medium',
+    creatureType: 'Humanoid',
+    alignment: 'neutral',
+    ac: '12',
+    hp: '11 (2d8 + 2)',
+    maxHpNumeric: 11,
+    speed: '30 ft.',
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    senses: 'passive Perception 10',
+    languages: 'Common',
+    cr: '1/4 (50 XP)',
+    traits: [],
+    actions: [],
+    bonusActions: [],
+    reactions: [],
+    legendaryActions: [],
+  };
+}
+
+export function createDefaultRoleplay(): RoleplaySection {
+  return {
+    role: '',
+    race: '',
+    appearance: '',
+    motivation: '',
+    secret: '',
+  };
+}
+
 export function extractPlainTextFromRichDoc(doc: RichTextDoc | undefined): string {
   if (!doc) return '';
   const parts: string[] = [];
@@ -208,9 +246,8 @@ export function extractPlainTextFromRichDoc(doc: RichTextDoc | undefined): strin
   return parts.join('').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-export function createDefaultCardData(type: 'monster'): MonsterData;
+export function createDefaultCardData(type: 'creature'): CreatureData;
 export function createDefaultCardData(type: 'spell'): SpellData;
-export function createDefaultCardData(type: 'npc'): NpcData;
 export function createDefaultCardData(type: 'location'): LocationData;
 export function createDefaultCardData(type: 'item'): ItemData;
 export function createDefaultCardData(type: 'rule'): RuleData;
@@ -218,24 +255,13 @@ export function createDefaultCardData(type: 'note'): NoteData;
 export function createDefaultCardData(type: CardType): Card['data'];
 export function createDefaultCardData(type: CardType): Card['data'] {
   switch (type) {
-    case 'monster':
+    case 'creature':
       return {
-        size: 'Medium',
-        creatureType: 'Humanoid',
-        alignment: 'neutral',
-        ac: '12',
-        hp: '11 (2d8 + 2)',
-        maxHpNumeric: 11,
-        speed: '30 ft.',
-        abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
-        senses: 'passive Perception 10',
-        languages: 'Common',
-        cr: '1/4 (50 XP)',
-        traits: [],
-        actions: [],
-        bonusActions: [],
-        reactions: [],
-        legendaryActions: [],
+        roleplay: createDefaultRoleplay(),
+        statBlockMode: 'none',
+        locationCardIds: [],
+        itemCardIds: [],
+        spellCardIds: [],
       };
     case 'spell':
       return {
@@ -249,20 +275,13 @@ export function createDefaultCardData(type: CardType): Card['data'] {
         ritual: false,
         classes: [],
       };
-    case 'npc':
-      return {
-        role: '',
-        race: '',
-        locationLabel: '',
-        appearance: '',
-        motivation: '',
-        secret: '',
-      };
     case 'location':
       return {
         region: '',
         readAloud: '',
         secretsAndTraps: '',
+        creatureCardIds: [],
+        itemCardIds: [],
       };
     case 'item':
       return {
@@ -294,20 +313,32 @@ export function buildCardPlainText(card: Card): string {
   ];
 
   switch (card.type) {
-    case 'monster': {
-      const d = card.data;
-      chunks.push(
-        d.size,
-        d.creatureType,
-        d.cr,
-        d.senses ?? '',
-        d.languages ?? '',
-        ...d.traits.map((e) => `${e.name} ${e.description}`),
-        ...d.actions.map((e) => `${e.name} ${e.description}`),
-        ...(d.bonusActions ?? []).map((e) => `${e.name} ${e.description}`),
-        ...(d.reactions ?? []).map((e) => `${e.name} ${e.description}`),
-        ...(d.legendaryActions ?? []).map((e) => `${e.name} ${e.description}`),
-      );
+    case 'creature': {
+      const rp = card.data.roleplay;
+      if (rp) {
+        chunks.push(
+          rp.role ?? '',
+          rp.race ?? '',
+          rp.appearance ?? '',
+          rp.motivation ?? '',
+          rp.secret ?? '',
+        );
+      }
+      const sb = card.data.statBlock;
+      if (card.data.statBlockMode === 'inline' && sb) {
+        chunks.push(
+          sb.size,
+          sb.creatureType,
+          sb.cr,
+          sb.senses ?? '',
+          sb.languages ?? '',
+          ...sb.traits.map((e) => `${e.name} ${e.description}`),
+          ...sb.actions.map((e) => `${e.name} ${e.description}`),
+          ...(sb.bonusActions ?? []).map((e) => `${e.name} ${e.description}`),
+          ...(sb.reactions ?? []).map((e) => `${e.name} ${e.description}`),
+          ...(sb.legendaryActions ?? []).map((e) => `${e.name} ${e.description}`),
+        );
+      }
       break;
     }
     case 'spell': {
@@ -320,18 +351,6 @@ export function buildCardPlainText(card: Card): string {
         d.duration,
         ...(d.classes ?? []),
         d.higherLevels ?? '',
-      );
-      break;
-    }
-    case 'npc': {
-      const d = card.data;
-      chunks.push(
-        d.role ?? '',
-        d.race ?? '',
-        d.locationLabel ?? '',
-        d.appearance ?? '',
-        d.motivation ?? '',
-        d.secret ?? '',
       );
       break;
     }

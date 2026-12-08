@@ -1,30 +1,36 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Plus, Trash2 } from 'lucide-react';
+import { Copy, Plus, Trash2 } from 'lucide-react';
 import { db } from '../../db/database';
 import type {
   Card,
   CardType,
+  CreatureData,
   ItemData,
   LocationData,
-  MonsterData,
   NamedEntry,
   NoteData,
-  NpcData,
   RuleData,
   SpellData,
+  StatBlockData,
+  StatBlockMode,
 } from '../../types/models';
 import {
   CREATURE_SIZES,
   ITEM_RARITIES,
   RULE_CATEGORIES,
   SPELL_SCHOOLS,
+  createDefaultRoleplay,
+  createDefaultStatBlock,
   formatAbilityModifier,
+  hasRoleplayContent,
 } from './cardMeta';
+import { CardLinkPicker } from './CardLinkPicker';
 
 const INPUT_CLASS =
   'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-stone-700 dark:bg-stone-950';
 
-const LABEL_CLASS = 'mb-1 block text-xs font-semibold text-stone-600 dark:text-stone-400';
+const LABEL_CLASS =
+  'mb-1 block text-xs font-semibold text-stone-600 dark:text-stone-400';
 
 function NamedEntryListEditor({
   title,
@@ -99,16 +105,17 @@ function NamedEntryListEditor({
   );
 }
 
-function MonsterFormFields({
+function StatBlockEditorFields({
   data,
   onChange,
 }: {
-  data: MonsterData;
-  onChange: (next: MonsterData) => void;
+  data: StatBlockData;
+  onChange: (next: StatBlockData) => void;
 }) {
-  const update = (patch: Partial<MonsterData>) => onChange({ ...data, ...patch });
+  const update = (patch: Partial<StatBlockData>) =>
+    onChange({ ...data, ...patch });
 
-  const setAbility = (key: keyof MonsterData['abilities'], raw: string) => {
+  const setAbility = (key: keyof StatBlockData['abilities'], raw: string) => {
     const num = Math.max(1, Math.min(30, Number(raw) || 10));
     update({ abilities: { ...data.abilities, [key]: num } });
   };
@@ -208,7 +215,7 @@ function MonsterFormFields({
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
           {(
             ['str', 'dex', 'con', 'int', 'wis', 'cha'] as Array<
-              keyof MonsterData['abilities']
+              keyof StatBlockData['abilities']
             >
           ).map((key) => (
             <div
@@ -338,6 +345,316 @@ function MonsterFormFields({
         entries={data.legendaryActions ?? []}
         onChange={(legendaryActions) => update({ legendaryActions })}
       />
+    </div>
+  );
+}
+
+function CreatureFormFields({
+  data,
+  onChange,
+  currentCardId,
+}: {
+  data: CreatureData;
+  onChange: (next: CreatureData) => void;
+  currentCardId?: string;
+}) {
+  const roleplayEnabled = data.roleplay !== undefined;
+
+  const templateCard = useLiveQuery(
+    () =>
+      data.statBlockMode === 'template' && data.statBlockTemplateId
+        ? db.cards.get(data.statBlockTemplateId)
+        : undefined,
+    [data.statBlockMode, data.statBlockTemplateId],
+  );
+
+  const toggleRoleplay = (enabled: boolean) => {
+    if (enabled) {
+      onChange({ ...data, roleplay: data.roleplay ?? createDefaultRoleplay() });
+    } else {
+      if (
+        hasRoleplayContent(data.roleplay) &&
+        !window.confirm('Vypnutí sekce smaže vyplněný roleplay popis. Pokračovat?')
+      ) {
+        return;
+      }
+      const next = { ...data };
+      delete next.roleplay;
+      onChange(next);
+    }
+  };
+
+  const setStatBlockMode = (mode: StatBlockMode) => {
+    if (mode === 'inline') {
+      onChange({
+        ...data,
+        statBlockMode: 'inline',
+        statBlock: data.statBlock ?? createDefaultStatBlock(),
+      });
+    } else if (mode === 'template') {
+      onChange({
+        ...data,
+        statBlockMode: 'template',
+      });
+    } else {
+      onChange({
+        ...data,
+        statBlockMode: 'none',
+      });
+    }
+  };
+
+  const convertTemplateToInline = () => {
+    if (
+      templateCard &&
+      templateCard.type === 'creature' &&
+      templateCard.data.statBlock
+    ) {
+      onChange({
+        ...data,
+        statBlockMode: 'inline',
+        statBlock: structuredClone(templateCard.data.statBlock),
+        statBlockTemplateId: undefined,
+      });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Volitelná sekce: Příběh & Roleplay */}
+      <div className="space-y-4 rounded-2xl border border-stone-200 p-4 dark:border-stone-800">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold">Příběh &amp; Roleplay</h3>
+            <p className="text-xs text-stone-500 dark:text-stone-400">
+              Role, rasa, vzhled, hlas, motivace a tajemství pro DM.
+            </p>
+          </div>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
+            <input
+              type="checkbox"
+              checked={roleplayEnabled}
+              onChange={(e) => toggleRoleplay(e.target.checked)}
+              className="h-4 w-4 accent-amber-600"
+            />
+            <span>Zahrnout</span>
+          </label>
+        </div>
+
+        {roleplayEnabled && data.roleplay && (
+          <div className="space-y-3 border-t border-stone-200 pt-4 dark:border-stone-800">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLASS}>Role / Povolání</label>
+                <input
+                  type="text"
+                  value={data.roleplay.role ?? ''}
+                  onChange={(e) =>
+                    onChange({
+                      ...data,
+                      roleplay: { ...data.roleplay, role: e.target.value },
+                    })
+                  }
+                  placeholder="Hostinský, Velitel stráží, Kultista…"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Rasa / Původ</label>
+                <input
+                  type="text"
+                  value={data.roleplay.race ?? ''}
+                  onChange={(e) =>
+                    onChange({
+                      ...data,
+                      roleplay: { ...data.roleplay, race: e.target.value },
+                    })
+                  }
+                  placeholder="Trpaslík, Člověk, Tiefling…"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS}>Vzhled, hlas &amp; manýrismus</label>
+              <textarea
+                rows={2}
+                value={data.roleplay.appearance ?? ''}
+                onChange={(e) =>
+                  onChange({
+                    ...data,
+                    roleplay: { ...data.roleplay, appearance: e.target.value },
+                  })
+                }
+                placeholder="Jizva přes obočí, mluví tiše a pomalu…"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS}>Motivace &amp; chování</label>
+              <textarea
+                rows={2}
+                value={data.roleplay.motivation ?? ''}
+                onChange={(e) =>
+                  onChange({
+                    ...data,
+                    roleplay: { ...data.roleplay, motivation: e.target.value },
+                  })
+                }
+                placeholder="Co chce, čeho se bojí…"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <label className={LABEL_CLASS}>Tajemství (jen pro DM)</label>
+              <textarea
+                rows={2}
+                value={data.roleplay.secret ?? ''}
+                onChange={(e) =>
+                  onChange({
+                    ...data,
+                    roleplay: { ...data.roleplay, secret: e.target.value },
+                  })
+                }
+                placeholder="Ve skutečnosti donáší cechu zlodějů…"
+                className={INPUT_CLASS}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 2. Volitelná sekce: Bojový Stat Block */}
+      <div className="space-y-4 rounded-2xl border border-stone-200 p-4 dark:border-stone-800">
+        <div>
+          <h3 className="text-sm font-bold">Bojový Stat Block (D&amp;D 5e)</h3>
+          <p className="text-xs text-stone-500 dark:text-stone-400">
+            Můžeš ho vynechat, vyplnit vlastní přímo na této kartě, nebo připojit
+            hotovou SRD šablonu (např. Veteran, Guard).
+          </p>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-stone-100 p-1 dark:bg-stone-800">
+          {(
+            [
+              ['none', 'Bez stat blocku'],
+              ['inline', 'Vlastní přímo zde'],
+              ['template', 'Šablona (např. SRD)'],
+            ] as Array<[StatBlockMode, string]>
+          ).map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setStatBlockMode(mode)}
+              className={`rounded-lg py-2 text-xs font-semibold transition ${
+                data.statBlockMode === mode
+                  ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-700 dark:text-stone-100'
+                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {data.statBlockMode === 'inline' && data.statBlock && (
+          <div className="border-t border-stone-200 pt-4 dark:border-stone-800">
+            <StatBlockEditorFields
+              data={data.statBlock}
+              onChange={(statBlock) => onChange({ ...data, statBlock })}
+            />
+          </div>
+        )}
+
+        {data.statBlockMode === 'template' && (
+          <div className="space-y-3 border-t border-stone-200 pt-4 dark:border-stone-800">
+            <CardLinkPicker
+              label="Vyber kartu se stat blockem (šablona)"
+              targetType="creature"
+              multiple={false}
+              excludeCardId={currentCardId}
+              filterFn={(c) =>
+                c.type === 'creature' &&
+                c.data.statBlockMode === 'inline' &&
+                Boolean(c.data.statBlock)
+              }
+              selectedIds={
+                data.statBlockTemplateId ? [data.statBlockTemplateId] : []
+              }
+              onChange={(ids) =>
+                onChange({ ...data, statBlockTemplateId: ids[0] })
+              }
+              placeholder="Hledej např. Veteran, Guard, Goblin…"
+              emptyHint="Zatím není žádná jiná karta s vlastním stat blockem."
+            />
+
+            {templateCard &&
+              templateCard.type === 'creature' &&
+              templateCard.data.statBlock && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-50 px-3.5 py-2.5 text-xs dark:bg-stone-800/60">
+                  <span className="text-stone-600 dark:text-stone-300">
+                    Šablona <strong>{templateCard.title}</strong> (AC{' '}
+                    {templateCard.data.statBlock.ac}, HP{' '}
+                    {templateCard.data.statBlock.hp}, CR{' '}
+                    {templateCard.data.statBlock.cr}) se zobrazí přímo v této
+                    kartě.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={convertTemplateToInline}
+                    className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1.5 font-semibold text-white hover:bg-amber-700"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Převést na vlastní kopii k úpravě
+                  </button>
+                </div>
+              )}
+          </div>
+        )}
+      </div>
+
+      {/* 3. Provázané karty (Lokace, Itemy, Spelly) */}
+      <div className="space-y-4 rounded-2xl border border-stone-200 p-4 dark:border-stone-800">
+        <div>
+          <h3 className="text-sm font-bold">
+            Provázané karty (Lokace, Itemy, Spelly)
+          </h3>
+          <p className="text-xs text-stone-500 dark:text-stone-400">
+            Připojené karty půjde během hry otevřít jedním klikem přímo z této
+            karty (a automaticky se propíší i zpětné vazby).
+          </p>
+        </div>
+
+        <CardLinkPicker
+          label="Lokace (kde se vyskytuje)"
+          targetType="location"
+          selectedIds={data.locationCardIds ?? []}
+          onChange={(locationCardIds) => onChange({ ...data, locationCardIds })}
+          placeholder="Připojit kartu lokace…"
+          emptyHint="Žádná lokace nenalezena. Můžeš ji založit v kartách."
+        />
+
+        <CardLinkPicker
+          label="Itemy & Vybavení (co má u sebe / poklad)"
+          targetType="item"
+          selectedIds={data.itemCardIds ?? []}
+          onChange={(itemCardIds) => onChange({ ...data, itemCardIds })}
+          placeholder="Připojit zbraň, lektvar nebo quest item…"
+          emptyHint="Žádný item nenalezen."
+        />
+
+        <CardLinkPicker
+          label="Spelly (sesílaná kouzla)"
+          targetType="spell"
+          selectedIds={data.spellCardIds ?? []}
+          onChange={(spellCardIds) => onChange({ ...data, spellCardIds })}
+          placeholder="Připojit kouzlo (např. Fireball, Shield…)"
+          emptyHint="Žádný spell nenalezen."
+        />
+      </div>
     </div>
   );
 }
@@ -483,111 +800,6 @@ function SpellFormFields({
   );
 }
 
-function NpcFormFields({
-  data,
-  onChange,
-}: {
-  data: NpcData;
-  onChange: (next: NpcData) => void;
-}) {
-  const monsters = useLiveQuery(
-    () => db.cards.where('type').equals('monster').sortBy('title'),
-    [],
-  );
-
-  const update = (patch: Partial<NpcData>) => onChange({ ...data, ...patch });
-
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div>
-          <label className={LABEL_CLASS}>Role / Povolání</label>
-          <input
-            type="text"
-            value={data.role ?? ''}
-            onChange={(e) => update({ role: e.target.value })}
-            placeholder="Hostinský, Velitel stráží…"
-            className={INPUT_CLASS}
-          />
-        </div>
-        <div>
-          <label className={LABEL_CLASS}>Rasa</label>
-          <input
-            type="text"
-            value={data.race ?? ''}
-            onChange={(e) => update({ race: e.target.value })}
-            placeholder="Trpaslík, Člověk…"
-            className={INPUT_CLASS}
-          />
-        </div>
-        <div>
-          <label className={LABEL_CLASS}>Typická lokace</label>
-          <input
-            type="text"
-            value={data.locationLabel ?? ''}
-            onChange={(e) => update({ locationLabel: e.target.value })}
-            placeholder="Hospoda U Zeleného draka"
-            className={INPUT_CLASS}
-          />
-        </div>
-      </div>
-
-      <div>
-        <label className={LABEL_CLASS}>
-          Propojený Stat Block <span className="font-normal text-stone-400">(volitelné)</span>
-        </label>
-        <select
-          value={data.statBlockCardId ?? ''}
-          onChange={(e) =>
-            update({ statBlockCardId: e.target.value || undefined })
-          }
-          className={INPUT_CLASS}
-        >
-          <option value="">— Žádný —</option>
-          {(monsters ?? []).map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.title}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div>
-        <label className={LABEL_CLASS}>Vzhled, hlas &amp; manýrismus</label>
-        <textarea
-          rows={2}
-          value={data.appearance ?? ''}
-          onChange={(e) => update({ appearance: e.target.value })}
-          placeholder="Jizva přes obočí, mluví tiše a pomalu…"
-          className={INPUT_CLASS}
-        />
-      </div>
-
-      <div>
-        <label className={LABEL_CLASS}>Motivace</label>
-        <textarea
-          rows={2}
-          value={data.motivation ?? ''}
-          onChange={(e) => update({ motivation: e.target.value })}
-          placeholder="Co chce, čeho se bojí…"
-          className={INPUT_CLASS}
-        />
-      </div>
-
-      <div>
-        <label className={LABEL_CLASS}>Tajemství (jen pro DM)</label>
-        <textarea
-          rows={2}
-          value={data.secret ?? ''}
-          onChange={(e) => update({ secret: e.target.value })}
-          placeholder="Ve skutečnosti donáší cechu zlodějů…"
-          className={INPUT_CLASS}
-        />
-      </div>
-    </div>
-  );
-}
-
 function LocationFormFields({
   data,
   onChange,
@@ -630,6 +842,23 @@ function LocationFormFields({
           onChange={(e) => update({ secretsAndTraps: e.target.value })}
           placeholder="DC 14 Investigation najde tajný spínač za knihovnou…"
           className={INPUT_CLASS}
+        />
+      </div>
+
+      <div className="space-y-4 border-t border-stone-200 pt-4 dark:border-stone-800">
+        <CardLinkPicker
+          label="Postavy & Tvorové v lokaci"
+          targetType="creature"
+          selectedIds={data.creatureCardIds ?? []}
+          onChange={(creatureCardIds) => update({ creatureCardIds })}
+          placeholder="Připojit NPC nebo příšeru v této lokaci…"
+        />
+        <CardLinkPicker
+          label="Itemy & Poklady v lokaci"
+          targetType="item"
+          selectedIds={data.itemCardIds ?? []}
+          onChange={(itemCardIds) => update({ itemCardIds })}
+          placeholder="Připojit předmět, stopu nebo poklad…"
         />
       </div>
     </div>
@@ -825,7 +1054,6 @@ function RuleFormFields({
         </select>
       </div>
 
-      {/* Editor rychlé tabulky pro DM Screen */}
       <div className="space-y-3 rounded-xl border border-stone-200 p-3.5 dark:border-stone-800">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -949,17 +1177,20 @@ export function CardFormFields({
   type,
   data,
   onChange,
+  currentCardId,
 }: {
   type: CardType;
   data: Card['data'];
   onChange: (next: Card['data']) => void;
+  currentCardId?: string;
 }) {
   switch (type) {
-    case 'monster':
+    case 'creature':
       return (
-        <MonsterFormFields
-          data={data as MonsterData}
+        <CreatureFormFields
+          data={data as CreatureData}
           onChange={(d) => onChange(d)}
+          currentCardId={currentCardId}
         />
       );
     case 'spell':
@@ -968,10 +1199,6 @@ export function CardFormFields({
           data={data as SpellData}
           onChange={(d) => onChange(d)}
         />
-      );
-    case 'npc':
-      return (
-        <NpcFormFields data={data as NpcData} onChange={(d) => onChange(d)} />
       );
     case 'location':
       return (

@@ -7,6 +7,8 @@ import {
   CARD_TYPES,
   CARD_TYPE_META,
   formatSpellLevel,
+  hasRoleplayContent,
+  hasStatBlock,
   normalizeSearchText,
 } from './cardMeta';
 import { CardTypeIcon } from './CardTypeIcon';
@@ -22,14 +24,28 @@ interface CardListViewProps {
 
 function getCardSubtitle(card: Card): string {
   switch (card.type) {
-    case 'monster':
-      return `${card.data.size} ${card.data.creatureType} · AC ${card.data.ac} · HP ${card.data.hp} · CR ${card.data.cr}`;
+    case 'creature': {
+      const parts: string[] = [];
+      if (card.data.roleplay?.role) parts.push(card.data.roleplay.role);
+      if (card.data.roleplay?.race) parts.push(card.data.roleplay.race);
+      if (card.data.statBlockMode === 'inline' && card.data.statBlock) {
+        const sb = card.data.statBlock;
+        parts.push(`AC ${sb.ac}`, `HP ${sb.hp}`, `CR ${sb.cr}`);
+      } else if (
+        card.data.statBlockMode === 'template' &&
+        card.data.statBlockTemplateId
+      ) {
+        parts.push('Stat block ze šablony');
+      }
+      const linksCount =
+        (card.data.locationCardIds?.length ?? 0) +
+        (card.data.itemCardIds?.length ?? 0) +
+        (card.data.spellCardIds?.length ?? 0);
+      if (linksCount > 0) parts.push(`${linksCount} vazeb`);
+      return parts.join(' · ');
+    }
     case 'spell':
       return `${formatSpellLevel(card.data.level, card.data.school)} · ${card.data.castingTime} · ${card.data.range}`;
-    case 'npc':
-      return [card.data.role, card.data.race, card.data.locationLabel]
-        .filter(Boolean)
-        .join(' · ');
     case 'location':
       return card.data.region || card.summary || '';
     case 'item':
@@ -49,9 +65,12 @@ export function CardListView({
   newCardLabel = 'Nová karta',
   showRulesetFilter = false,
   emptyTitle = 'Zatím tu nejsou žádné karty',
-  emptyDescription = 'Vytvoř první kartu (NPC, lokaci, stat block, item, spell nebo pravidlo).',
+  emptyDescription = 'Vytvoř první kartu (postavu/tvora, lokaci, item, spell nebo pravidlo).',
 }: CardListViewProps) {
   const [selectedType, setSelectedType] = useState<CardType | 'all'>('all');
+  const [creatureSubFilter, setCreatureSubFilter] = useState<
+    'all' | 'roleplay' | 'statblock'
+  >('all');
   const [selectedRuleset, setSelectedRuleset] = useState<Ruleset | 'all'>('all');
   const [query, setQuery] = useState('');
 
@@ -68,6 +87,17 @@ export function CardListView({
     return cards
       .filter((card) => {
         if (selectedType !== 'all' && card.type !== selectedType) return false;
+        if (selectedType === 'creature' && card.type === 'creature') {
+          if (
+            creatureSubFilter === 'roleplay' &&
+            !hasRoleplayContent(card.data.roleplay)
+          ) {
+            return false;
+          }
+          if (creatureSubFilter === 'statblock' && !hasStatBlock(card.data)) {
+            return false;
+          }
+        }
         if (
           showRulesetFilter &&
           selectedRuleset !== 'all' &&
@@ -85,7 +115,14 @@ export function CardListView({
         );
       })
       .sort((a, b) => a.title.localeCompare(b.title, 'cs'));
-  }, [cards, selectedType, selectedRuleset, showRulesetFilter, query]);
+  }, [
+    cards,
+    selectedType,
+    creatureSubFilter,
+    selectedRuleset,
+    showRulesetFilter,
+    query,
+  ]);
 
   const handleDelete = async (card: Card) => {
     const ok = window.confirm(`Opravdu smazat kartu „${card.title}“?`);
@@ -138,7 +175,10 @@ export function CardListView({
       <div className="flex flex-wrap gap-1.5">
         <button
           type="button"
-          onClick={() => setSelectedType('all')}
+          onClick={() => {
+            setSelectedType('all');
+            setCreatureSubFilter('all');
+          }}
           className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
             selectedType === 'all'
               ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
@@ -171,6 +211,33 @@ export function CardListView({
         })}
       </div>
 
+      {/* Podfiltr pro sjednocenou kategorii Postavy & Tvorové */}
+      {selectedType === 'creature' && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-stone-400">Zobrazit:</span>
+          {(
+            [
+              ['all', 'Všechny postavy a tvory'],
+              ['roleplay', 'S roleplay sekcí (NPC)'],
+              ['statblock', 'Se stat blockem (bojové)'],
+            ] as const
+          ).map(([val, label]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => setCreatureSubFilter(val)}
+              className={`rounded-lg px-2.5 py-1 font-medium transition ${
+                creatureSubFilter === val
+                  ? 'bg-rose-100 text-rose-900 dark:bg-rose-900/40 dark:text-rose-200'
+                  : 'text-stone-500 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Seznam karet */}
       {cards.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-stone-300 bg-white/60 p-10 text-center dark:border-stone-700 dark:bg-stone-900/40">
@@ -195,6 +262,10 @@ export function CardListView({
           {filtered.map((card) => {
             const meta = CARD_TYPE_META[card.type];
             const subtitle = getCardSubtitle(card);
+            const monsterVariant =
+              card.type === 'creature' &&
+              !hasRoleplayContent(card.data.roleplay) &&
+              hasStatBlock(card.data);
             return (
               <div
                 key={card.id}
@@ -207,7 +278,11 @@ export function CardListView({
                   <div
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${meta.badgeClass}`}
                   >
-                    <CardTypeIcon type={card.type} className="h-4 w-4" />
+                    <CardTypeIcon
+                      type={card.type}
+                      monsterVariant={monsterVariant}
+                      className="h-4 w-4"
+                    />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

@@ -1,16 +1,16 @@
 import { Link } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ExternalLink, EyeOff, Quote, Shield } from 'lucide-react';
+import { EyeOff, Link2, Quote, Shield } from 'lucide-react';
 import { db } from '../../db/database';
 import type {
   Card,
+  CreatureData,
   ItemData,
   LocationData,
-  MonsterData,
   NamedEntry,
-  NpcData,
   RuleData,
   SpellData,
+  StatBlockData,
 } from '../../types/models';
 import {
   CARD_TYPE_META,
@@ -18,6 +18,7 @@ import {
   extractPlainTextFromRichDoc,
   formatAbilityModifier,
   formatSpellLevel,
+  hasRoleplayContent,
 } from './cardMeta';
 import { CardTypeIcon } from './CardTypeIcon';
 
@@ -25,6 +26,87 @@ interface CardRendererProps {
   card: Card;
   compact?: boolean;
   onCardLinkClick?: (cardId: string) => void;
+}
+
+function CardLinkPill({
+  card,
+  onCardLinkClick,
+}: {
+  card: Card;
+  onCardLinkClick?: (cardId: string) => void;
+}) {
+  const meta = CARD_TYPE_META[card.type];
+  const monsterVariant =
+    card.type === 'creature' &&
+    !hasRoleplayContent(card.data.roleplay) &&
+    card.data.statBlockMode !== 'none';
+
+  const content = (
+    <>
+      <CardTypeIcon
+        type={card.type}
+        monsterVariant={monsterVariant}
+        className="h-3.5 w-3.5 shrink-0"
+      />
+      <span>{card.title}</span>
+    </>
+  );
+
+  const cls = `inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${meta.pillClass}`;
+
+  if (onCardLinkClick) {
+    return (
+      <button
+        type="button"
+        onClick={() => onCardLinkClick(card.id)}
+        className={cls}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <Link to={`/cards/${card.id}`} className={cls}>
+      {content}
+    </Link>
+  );
+}
+
+function LinkedCardsGroup({
+  title,
+  cardIds,
+  onCardLinkClick,
+}: {
+  title: string;
+  cardIds?: string[];
+  onCardLinkClick?: (cardId: string) => void;
+}) {
+  const idsKey = (cardIds ?? []).join(',');
+  const cards = useLiveQuery(async () => {
+    if (!cardIds || cardIds.length === 0) return [];
+    const found = await db.cards.bulkGet(cardIds);
+    return found.filter((c): c is Card => Boolean(c));
+  }, [idsKey]);
+
+  if (!cards || cards.length === 0) return null;
+
+  return (
+    <div>
+      <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+        {title}
+      </h3>
+      <div className="flex flex-wrap gap-1.5">
+        {cards.map((c) => (
+          <CardLinkPill
+            key={c.id}
+            card={c}
+            onCardLinkClick={onCardLinkClick}
+          />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function EntrySection({
@@ -57,7 +139,15 @@ function EntrySection({
   );
 }
 
-function MonsterBlock({ data }: { data: MonsterData }) {
+function StatBlockView({
+  data,
+  templateCard,
+  onCardLinkClick,
+}: {
+  data: StatBlockData;
+  templateCard?: Card;
+  onCardLinkClick?: (cardId: string) => void;
+}) {
   const abilities: Array<[string, number]> = [
     ['STR', data.abilities.str],
     ['DEX', data.abilities.dex],
@@ -81,23 +171,38 @@ function MonsterBlock({ data }: { data: MonsterData }) {
 
   return (
     <div className="space-y-4">
+      {templateCard && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50/80 px-3 py-2 text-xs dark:border-stone-800 dark:bg-stone-800/50">
+          <div className="flex items-center gap-1.5 text-stone-600 dark:text-stone-300">
+            <Shield className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+            <span>Stat Block ze šablony:</span>
+            <CardLinkPill
+              card={templateCard}
+              onCardLinkClick={onCardLinkClick}
+            />
+          </div>
+        </div>
+      )}
+
       <p className="text-sm italic text-stone-600 dark:text-stone-400">
         {data.size} {data.creatureType}
         {data.alignment ? `, ${data.alignment}` : ''}
       </p>
 
       {/* AC / HP / Speed */}
-      <div className="grid grid-cols-1 gap-2 rounded-xl border border-red-200/80 bg-red-50/50 p-3 text-sm dark:border-red-900/50 dark:bg-red-950/20 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 rounded-xl border border-rose-200/80 bg-rose-50/50 p-3 text-sm dark:border-rose-900/50 dark:bg-rose-950/20 sm:grid-cols-3">
         <div>
-          <span className="font-bold text-red-900 dark:text-red-300">AC </span>
+          <span className="font-bold text-rose-900 dark:text-rose-300">AC </span>
           <span>{data.ac}</span>
         </div>
         <div>
-          <span className="font-bold text-red-900 dark:text-red-300">HP </span>
+          <span className="font-bold text-rose-900 dark:text-rose-300">HP </span>
           <span>{data.hp}</span>
         </div>
         <div>
-          <span className="font-bold text-red-900 dark:text-red-300">Speed </span>
+          <span className="font-bold text-rose-900 dark:text-rose-300">
+            Speed{' '}
+          </span>
           <span>{data.speed}</span>
         </div>
       </div>
@@ -141,6 +246,136 @@ function MonsterBlock({ data }: { data: MonsterData }) {
       <EntrySection title="Bonus Actions" entries={data.bonusActions} />
       <EntrySection title="Reactions" entries={data.reactions} />
       <EntrySection title="Legendary Actions" entries={data.legendaryActions} />
+    </div>
+  );
+}
+
+function CreatureBlock({
+  data,
+  onCardLinkClick,
+}: {
+  data: CreatureData;
+  onCardLinkClick?: (cardId: string) => void;
+}) {
+  const templateCard = useLiveQuery(
+    () =>
+      data.statBlockMode === 'template' && data.statBlockTemplateId
+        ? db.cards.get(data.statBlockTemplateId)
+        : undefined,
+    [data.statBlockMode, data.statBlockTemplateId],
+  );
+
+  const showRoleplay = hasRoleplayContent(data.roleplay);
+  const resolvedStatBlock =
+    data.statBlockMode === 'inline'
+      ? data.statBlock
+      : data.statBlockMode === 'template' &&
+          templateCard?.type === 'creature' &&
+          templateCard.data.statBlock
+        ? templateCard.data.statBlock
+        : undefined;
+
+  const hasLinkedCards = Boolean(
+    (data.locationCardIds && data.locationCardIds.length > 0) ||
+      (data.itemCardIds && data.itemCardIds.length > 0) ||
+      (data.spellCardIds && data.spellCardIds.length > 0),
+  );
+
+  return (
+    <div className="space-y-5 text-sm">
+      {/* Sekce 1: Roleplay */}
+      {showRoleplay && data.roleplay && (
+        <div className="space-y-3">
+          {(data.roleplay.role || data.roleplay.race) && (
+            <div className="flex flex-wrap gap-2">
+              {data.roleplay.role && (
+                <span className="rounded-lg bg-blue-50 px-2.5 py-1 font-medium text-blue-800 dark:bg-blue-950/60 dark:text-blue-200">
+                  {data.roleplay.role}
+                </span>
+              )}
+              {data.roleplay.race && (
+                <span className="rounded-lg bg-stone-100 px-2.5 py-1 text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                  {data.roleplay.race}
+                </span>
+              )}
+            </div>
+          )}
+
+          {data.roleplay.appearance && (
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                Vzhled &amp; hlas
+              </h3>
+              <p className="mt-1 whitespace-pre-wrap text-stone-700 dark:text-stone-300">
+                {data.roleplay.appearance}
+              </p>
+            </div>
+          )}
+
+          {data.roleplay.motivation && (
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                Motivace &amp; chování
+              </h3>
+              <p className="mt-1 whitespace-pre-wrap text-stone-700 dark:text-stone-300">
+                {data.roleplay.motivation}
+              </p>
+            </div>
+          )}
+
+          {data.roleplay.secret && (
+            <div className="rounded-xl border border-amber-300/70 bg-amber-50/70 p-3.5 dark:border-amber-800/70 dark:bg-amber-950/30">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                <EyeOff className="h-3.5 w-3.5" />
+                Tajemství (jen pro DM)
+              </div>
+              <p className="mt-1 whitespace-pre-wrap text-stone-800 dark:text-stone-200">
+                {data.roleplay.secret}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Sekce 2: Provázané Lokace, Itemy, Spelly */}
+      {hasLinkedCards && (
+        <div className="space-y-3 rounded-xl border border-stone-200/80 bg-stone-50/50 p-3.5 dark:border-stone-800 dark:bg-stone-800/30">
+          <LinkedCardsGroup
+            title="Lokace"
+            cardIds={data.locationCardIds}
+            onCardLinkClick={onCardLinkClick}
+          />
+          <LinkedCardsGroup
+            title="Itemy & Vybavení"
+            cardIds={data.itemCardIds}
+            onCardLinkClick={onCardLinkClick}
+          />
+          <LinkedCardsGroup
+            title="Spelly"
+            cardIds={data.spellCardIds}
+            onCardLinkClick={onCardLinkClick}
+          />
+        </div>
+      )}
+
+      {/* Sekce 3: Stat Block (inline nebo ze šablony) */}
+      {resolvedStatBlock && (
+        <div
+          className={
+            showRoleplay || hasLinkedCards
+              ? 'border-t border-stone-200 pt-5 dark:border-stone-800'
+              : ''
+          }
+        >
+          <StatBlockView
+            data={resolvedStatBlock}
+            templateCard={
+              data.statBlockMode === 'template' ? templateCard : undefined
+            }
+            onCardLinkClick={onCardLinkClick}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -211,108 +446,18 @@ function SpellBlock({ data }: { data: SpellData }) {
   );
 }
 
-function NpcBlock({
+function LocationBlock({
   data,
   onCardLinkClick,
 }: {
-  data: NpcData;
+  data: LocationData;
   onCardLinkClick?: (cardId: string) => void;
 }) {
-  const linkedStatBlock = useLiveQuery(
-    () => (data.statBlockCardId ? db.cards.get(data.statBlockCardId) : undefined),
-    [data.statBlockCardId],
+  const hasLinked = Boolean(
+    (data.creatureCardIds && data.creatureCardIds.length > 0) ||
+      (data.itemCardIds && data.itemCardIds.length > 0),
   );
 
-  return (
-    <div className="space-y-4 text-sm">
-      {(data.role || data.race || data.locationLabel) && (
-        <div className="flex flex-wrap gap-2">
-          {data.role && (
-            <span className="rounded-lg bg-blue-50 px-2.5 py-1 font-medium text-blue-800 dark:bg-blue-950/60 dark:text-blue-200">
-              {data.role}
-            </span>
-          )}
-          {data.race && (
-            <span className="rounded-lg bg-stone-100 px-2.5 py-1 text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-              {data.race}
-            </span>
-          )}
-          {data.locationLabel && (
-            <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
-              Lokace: {data.locationLabel}
-            </span>
-          )}
-        </div>
-      )}
-
-      {linkedStatBlock && (
-        <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50/50 px-3.5 py-2.5 dark:border-red-900/50 dark:bg-red-950/20">
-          <div className="flex items-center gap-2">
-            <Shield className="h-4 w-4 text-red-700 dark:text-red-400" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-red-800 dark:text-red-300">
-              Stat Block:
-            </span>
-            <span className="font-semibold text-stone-900 dark:text-stone-100">
-              {linkedStatBlock.title}
-            </span>
-          </div>
-          {onCardLinkClick ? (
-            <button
-              type="button"
-              onClick={() => onCardLinkClick(linkedStatBlock.id)}
-              className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700"
-            >
-              Otevřít
-            </button>
-          ) : (
-            <Link
-              to={`/cards/${linkedStatBlock.id}`}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline dark:text-red-400"
-            >
-              Zobrazit <ExternalLink className="h-3 w-3" />
-            </Link>
-          )}
-        </div>
-      )}
-
-      {data.appearance && (
-        <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-            Vzhled &amp; hlas
-          </h3>
-          <p className="mt-1 whitespace-pre-wrap text-stone-700 dark:text-stone-300">
-            {data.appearance}
-          </p>
-        </div>
-      )}
-
-      {data.motivation && (
-        <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-            Motivace &amp; chování
-          </h3>
-          <p className="mt-1 whitespace-pre-wrap text-stone-700 dark:text-stone-300">
-            {data.motivation}
-          </p>
-        </div>
-      )}
-
-      {data.secret && (
-        <div className="rounded-xl border border-amber-300/70 bg-amber-50/70 p-3.5 dark:border-amber-800/70 dark:bg-amber-950/30">
-          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-            <EyeOff className="h-3.5 w-3.5" />
-            Tajemství (jen pro DM)
-          </div>
-          <p className="mt-1 whitespace-pre-wrap text-stone-800 dark:text-stone-200">
-            {data.secret}
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function LocationBlock({ data }: { data: LocationData }) {
   return (
     <div className="space-y-4 text-sm">
       {data.region && (
@@ -342,6 +487,21 @@ function LocationBlock({ data }: { data: LocationData }) {
           <p className="mt-1 whitespace-pre-wrap text-stone-800 dark:text-stone-200">
             {data.secretsAndTraps}
           </p>
+        </div>
+      )}
+
+      {hasLinked && (
+        <div className="space-y-3 rounded-xl border border-stone-200/80 bg-stone-50/50 p-3.5 dark:border-stone-800 dark:bg-stone-800/30">
+          <LinkedCardsGroup
+            title="Postavy & Tvorové v lokaci"
+            cardIds={data.creatureCardIds}
+            onCardLinkClick={onCardLinkClick}
+          />
+          <LinkedCardsGroup
+            title="Itemy & Poklady"
+            cardIds={data.itemCardIds}
+            onCardLinkClick={onCardLinkClick}
+          />
         </div>
       )}
     </div>
@@ -445,6 +605,56 @@ function RuleBlock({ data }: { data: RuleData }) {
   );
 }
 
+function BacklinksSection({
+  cardId,
+  onCardLinkClick,
+}: {
+  cardId: string;
+  onCardLinkClick?: (cardId: string) => void;
+}) {
+  const backlinks = useLiveQuery(async () => {
+    const all = await db.cards.toArray();
+    return all.filter((other) => {
+      if (other.id === cardId) return false;
+      if (other.type === 'creature') {
+        return (
+          other.data.statBlockTemplateId === cardId ||
+          other.data.locationCardIds?.includes(cardId) ||
+          other.data.itemCardIds?.includes(cardId) ||
+          other.data.spellCardIds?.includes(cardId)
+        );
+      }
+      if (other.type === 'location') {
+        return (
+          other.data.creatureCardIds?.includes(cardId) ||
+          other.data.itemCardIds?.includes(cardId)
+        );
+      }
+      return false;
+    });
+  }, [cardId]);
+
+  if (!backlinks || backlinks.length === 0) return null;
+
+  return (
+    <section className="space-y-2 border-t border-stone-200 pt-4 dark:border-stone-800">
+      <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-400">
+        <Link2 className="h-3.5 w-3.5" />
+        <span>Provázáno z jiných karet ({backlinks.length})</span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {backlinks.map((other) => (
+          <CardLinkPill
+            key={other.id}
+            card={other}
+            onCardLinkClick={onCardLinkClick}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function CardRenderer({
   card,
   compact = false,
@@ -452,17 +662,24 @@ export function CardRenderer({
 }: CardRendererProps) {
   const meta = CARD_TYPE_META[card.type];
   const bodyText = extractPlainTextFromRichDoc(card.body);
+  const monsterVariant =
+    card.type === 'creature' &&
+    !hasRoleplayContent(card.data.roleplay) &&
+    card.data.statBlockMode !== 'none';
 
   return (
     <div className={compact ? 'space-y-3' : 'space-y-5'}>
-      {/* Hlavička karty (v compact režimu už titulek ukazuje hlavička floating okna, ale metadata necháme) */}
       {!compact && (
         <header className="space-y-2 border-b border-stone-200 pb-4 dark:border-stone-800">
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${meta.badgeClass}`}
             >
-              <CardTypeIcon type={card.type} className="h-3.5 w-3.5" />
+              <CardTypeIcon
+                type={card.type}
+                monsterVariant={monsterVariant}
+                className="h-3.5 w-3.5"
+              />
               {meta.label}
             </span>
 
@@ -498,12 +715,13 @@ export function CardRenderer({
       )}
 
       {/* Typově specifická sekce */}
-      {card.type === 'monster' && <MonsterBlock data={card.data} />}
-      {card.type === 'spell' && <SpellBlock data={card.data} />}
-      {card.type === 'npc' && (
-        <NpcBlock data={card.data} onCardLinkClick={onCardLinkClick} />
+      {card.type === 'creature' && (
+        <CreatureBlock data={card.data} onCardLinkClick={onCardLinkClick} />
       )}
-      {card.type === 'location' && <LocationBlock data={card.data} />}
+      {card.type === 'spell' && <SpellBlock data={card.data} />}
+      {card.type === 'location' && (
+        <LocationBlock data={card.data} onCardLinkClick={onCardLinkClick} />
+      )}
       {card.type === 'item' && <ItemBlock data={card.data} />}
       {card.type === 'rule' && <RuleBlock data={card.data} />}
       {card.type === 'note' && card.data.category && (
@@ -525,6 +743,9 @@ export function CardRenderer({
           </div>
         </section>
       )}
+
+      {/* Automatické zpětné vazby */}
+      <BacklinksSection cardId={card.id} onCardLinkClick={onCardLinkClick} />
 
       {/* Tagy */}
       {card.tags.length > 0 && (

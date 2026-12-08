@@ -41,7 +41,7 @@ export function CardEditPage() {
   const paramScope = searchParams.get('scope') as 'global' | 'campaign' | null;
 
   const initialType: CardType =
-    paramType && CARD_TYPES.includes(paramType) ? paramType : 'npc';
+    paramType && CARD_TYPES.includes(paramType) ? paramType : 'creature';
 
   const [type, setType] = useState<CardType>(initialType);
   const [title, setTitle] = useState('');
@@ -189,7 +189,7 @@ export function CardEditPage() {
             <div className="mb-3 text-xs font-bold uppercase tracking-wider text-stone-400">
               Typ karty
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               {CARD_TYPES.map((t) => {
                 const meta = CARD_TYPE_META[t];
                 const active = type === t;
@@ -338,6 +338,7 @@ export function CardEditPage() {
           <CardFormFields
             type={type}
             data={cardData}
+            currentCardId={existingCard?.id}
             onChange={(next) => setCardData(next)}
           />
         </section>

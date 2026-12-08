@@ -70,8 +70,7 @@ Všechna ID používají UUID (`crypto.randomUUID()`), aby při budoucím slučo
 export type Ruleset = '5e-2014' | '5e-2024';
 
 export type CardType =
-  | 'monster'
-  | 'npc'
+  | 'creature' // Sjednocená karta Postavy / Tvora (NPC i Monster s volitelnými sekcemi)
   | 'location'
   | 'item'
   | 'spell'
@@ -181,9 +180,8 @@ Pro jednotlivé typy karet rozšíříme `BaseCard` diskriminovanou unií (`Card
 
 ```ts
 export type Card =
-  | (BaseCard & { type: 'monster'; data: MonsterData })
+  | (BaseCard & { type: 'creature'; data: CreatureData })
   | (BaseCard & { type: 'spell'; data: SpellData })
-  | (BaseCard & { type: 'npc'; data: NpcData })
   | (BaseCard & { type: 'location'; data: LocationData })
   | (BaseCard & { type: 'item'; data: ItemData })
   | (BaseCard & { type: 'rule'; data: RuleData })

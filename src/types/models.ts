@@ -1,8 +1,7 @@
 export type Ruleset = '5e-2014' | '5e-2024';
 
 export type CardType =
-  | 'monster'
-  | 'npc'
+  | 'creature'
   | 'location'
   | 'item'
   | 'spell'
@@ -68,7 +67,7 @@ export interface NamedEntry {
   description: string;
 }
 
-export interface MonsterData {
+export interface StatBlockData {
   size: string;
   creatureType: string;
   alignment?: string;
@@ -100,6 +99,30 @@ export interface MonsterData {
   legendaryActions?: NamedEntry[];
 }
 
+export interface RoleplaySection {
+  role?: string;
+  race?: string;
+  appearance?: string;
+  motivation?: string;
+  secret?: string;
+}
+
+export type StatBlockMode = 'none' | 'inline' | 'template';
+
+/**
+ * Sjednocená karta Postavy / Tvora (NPC i Monster).
+ * Každá sekce je volitelná, navíc podporuje přímé vazby na Lokace, Itemy a Spelly.
+ */
+export interface CreatureData {
+  roleplay?: RoleplaySection;
+  statBlockMode: StatBlockMode;
+  statBlock?: StatBlockData;
+  statBlockTemplateId?: string;
+  locationCardIds?: string[];
+  itemCardIds?: string[];
+  spellCardIds?: string[];
+}
+
 export interface SpellData {
   level: number;
   school: string;
@@ -113,20 +136,12 @@ export interface SpellData {
   higherLevels?: string;
 }
 
-export interface NpcData {
-  role?: string;
-  race?: string;
-  locationLabel?: string;
-  statBlockCardId?: string;
-  appearance?: string;
-  motivation?: string;
-  secret?: string;
-}
-
 export interface LocationData {
   region?: string;
   readAloud?: string;
   secretsAndTraps?: string;
+  creatureCardIds?: string[];
+  itemCardIds?: string[];
 }
 
 export interface ItemData {
@@ -177,9 +192,8 @@ export interface BaseCard {
 }
 
 export type Card =
-  | (BaseCard & { type: 'monster'; data: MonsterData })
+  | (BaseCard & { type: 'creature'; data: CreatureData })
   | (BaseCard & { type: 'spell'; data: SpellData })
-  | (BaseCard & { type: 'npc'; data: NpcData })
   | (BaseCard & { type: 'location'; data: LocationData })
   | (BaseCard & { type: 'item'; data: ItemData })
   | (BaseCard & { type: 'rule'; data: RuleData })
@@ -210,7 +224,7 @@ export interface AppSettings {
 }
 
 export interface BackupFile {
-  schemaVersion: 1;
+  schemaVersion: 2;
   exportedAt: string;
   scope: 'full' | 'campaign' | 'rule-pack';
   campaigns: Campaign[];

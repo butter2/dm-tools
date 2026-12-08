@@ -4,6 +4,20 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
 
 ---
 
+## [Milník 2.5] — Sjednocená karta `Postava / Tvor` & provázání karet (2026-12-08)
+
+### Změněno & Přidáno
+- **Sjednocení `monster` + `npc` → `creature` („Postava / Tvor“):**
+  - Odstraněna duplicita při zakládání unikátních bojujících NPC — jedna karta `creature` má volitelné sekce **Příběh & Roleplay** (zapnout/vypnout) a **Bojový Stat Block** (`Bez stat blocku` / `Vlastní přímo zde` / `Šablona z jiné karty` s možností převést šablonu jedním klikem na vlastní upravitelnou kopii).
+  - Přidána Dexie migrace databáze (`v1 → v2` v `src/db/database.ts`), která případné dříve založené `monster`/`npc` karty automaticky převede na `creature`.
+- **Provázané karty (Spelly, Lokace, Itemy) & zpětné vazby:**
+  - Vytvořen prohledatelný `CardLinkPicker` (`src/components/cards/CardLinkPicker.tsx`) pro rychlé propojování karet bez diakritiky.
+  - Karta **Postava / Tvor** podporuje přímé napojení karet **Lokací**, **Itemů** a **Spellů**; karta **Lokace** podporuje napojení **Postav/Tvorů** a **Itemů**.
+  - `CardRenderer` zobrazuje napojené karty jako klikatelné pilulky (připravené i pro plovoucí okna na DM stole), vykresluje i šablonový stat block přímo uvnitř karty a automaticky zobrazuje sekci **„Provázáno z jiných karet“** (zpětné vazby).
+- **Podfiltr v seznamu karet (`CardListView`):** Při vybrání kategorie *Postavy & Tvorové* přibyl rychlý podfiltr `Vše` / `S roleplay sekcí (NPC)` / `Se stat blockem (bojové)`.
+
+---
+
 ## [Milník 2] — Seznam karet, detail & plnohodnotný editor všech typů karet (2026-12-07)
 
 ### Přidáno
