@@ -1,7 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Copy, Plus, Trash2 } from 'lucide-react';
+import { Copy, Plus, Swords, Trash2 } from 'lucide-react';
 import { db } from '../../db/database';
 import type {
+  AttackKind,
+  AttackSpec,
   Card,
   CardType,
   CreatureData,
@@ -15,7 +17,9 @@ import type {
   StatBlockMode,
 } from '../../types/models';
 import {
+  ATTACK_KINDS,
   CREATURE_SIZES,
+  DAMAGE_TYPES,
   ITEM_RARITIES,
   RULE_CATEGORIES,
   SPELL_SCHOOLS,
@@ -32,34 +36,72 @@ const INPUT_CLASS =
 const LABEL_CLASS =
   'mb-1 block text-xs font-semibold text-stone-600 dark:text-stone-400';
 
+function createDefaultAttack(): AttackSpec {
+  return {
+    kind: 'melee-weapon',
+    toHit: '+4',
+    reachOrRange: '5 ft.',
+    damage: '1d6 + 2',
+    damageType: 'slashing',
+    extraDamage: '',
+  };
+}
+
 function NamedEntryListEditor({
   title,
   entries,
   onChange,
+  allowAttack = false,
 }: {
   title: string;
   entries: NamedEntry[];
   onChange: (next: NamedEntry[]) => void;
+  allowAttack?: boolean;
 }) {
   const addEntry = () => onChange([...entries, { name: '', description: '' }]);
+  const addAttack = () =>
+    onChange([
+      ...entries,
+      { name: '', description: '', attack: createDefaultAttack() },
+    ]);
   const removeEntry = (idx: number) =>
     onChange(entries.filter((_, i) => i !== idx));
   const updateEntry = (idx: number, patch: Partial<NamedEntry>) =>
     onChange(entries.map((item, i) => (i === idx ? { ...item, ...patch } : item)));
+  const updateAttack = (idx: number, patch: Partial<AttackSpec>) =>
+    onChange(
+      entries.map((item, i) =>
+        i === idx && item.attack
+          ? { ...item, attack: { ...item.attack, ...patch } }
+          : item,
+      ),
+    );
 
   return (
     <div className="space-y-2 rounded-xl border border-stone-200 p-3.5 dark:border-stone-800">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">
           {title} ({entries.length})
         </span>
-        <button
-          type="button"
-          onClick={addEntry}
-          className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
-        >
-          <Plus className="h-3.5 w-3.5" /> Přidat
-        </button>
+        <div className="flex items-center gap-1.5">
+          {allowAttack && (
+            <button
+              type="button"
+              onClick={addAttack}
+              className="inline-flex items-center gap-1 rounded-lg bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-200 dark:bg-rose-900/40 dark:text-rose-200 dark:hover:bg-rose-900/60"
+            >
+              <Swords className="h-3.5 w-3.5" /> + Přidat útok
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={addEntry}
+            className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
+          >
+            <Plus className="h-3.5 w-3.5" />{' '}
+            {allowAttack ? 'Přidat akci' : 'Přidat'}
+          </button>
+        </div>
       </div>
 
       {entries.length === 0 ? (
@@ -69,16 +111,32 @@ function NamedEntryListEditor({
           {entries.map((entry, idx) => (
             <div
               key={idx}
-              className="space-y-2 rounded-lg bg-stone-50 p-3 dark:bg-stone-800/50"
+              className="space-y-2.5 rounded-lg bg-stone-50 p-3 dark:bg-stone-800/50"
             >
               <div className="flex items-center gap-2">
                 <input
                   type="text"
                   value={entry.name}
                   onChange={(e) => updateEntry(idx, { name: e.target.value })}
-                  placeholder="Název (např. Scimitar, Nimble Escape…)"
+                  placeholder={
+                    entry.attack
+                      ? 'Název útoku (např. Claws, Bite, Longsword…)'
+                      : 'Název (např. Multiattack, Nimble Escape, Fire Breath…)'
+                  }
                   className={INPUT_CLASS}
                 />
+                {allowAttack && !entry.attack && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateEntry(idx, { attack: createDefaultAttack() })
+                    }
+                    title="Převést na strukturovaný útok"
+                    className="shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-2 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
+                  >
+                    + Útok
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => removeEntry(idx)}
@@ -88,13 +146,112 @@ function NamedEntryListEditor({
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
+
+              {entry.attack && (
+                <div className="space-y-2 rounded-xl border border-rose-200/70 bg-white/80 p-2.5 dark:border-rose-900/50 dark:bg-stone-900/70">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <div>
+                      <label className={LABEL_CLASS}>Typ útoku</label>
+                      <select
+                        value={entry.attack.kind}
+                        onChange={(e) =>
+                          updateAttack(idx, {
+                            kind: e.target.value as AttackKind,
+                          })
+                        }
+                        className={INPUT_CLASS}
+                      >
+                        {ATTACK_KINDS.map((k) => (
+                          <option key={k.value} value={k.value}>
+                            {k.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>To Hit</label>
+                      <input
+                        type="text"
+                        value={entry.attack.toHit}
+                        onChange={(e) =>
+                          updateAttack(idx, { toHit: e.target.value })
+                        }
+                        placeholder="+5"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>Reach / Range</label>
+                      <input
+                        type="text"
+                        value={entry.attack.reachOrRange}
+                        onChange={(e) =>
+                          updateAttack(idx, { reachOrRange: e.target.value })
+                        }
+                        placeholder="5 ft. / 80/320 ft."
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <div>
+                      <label className={LABEL_CLASS}>Damage</label>
+                      <input
+                        type="text"
+                        value={entry.attack.damage}
+                        onChange={(e) =>
+                          updateAttack(idx, { damage: e.target.value })
+                        }
+                        placeholder="2d6 + 4"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>Damage Type</label>
+                      <select
+                        value={entry.attack.damageType}
+                        onChange={(e) =>
+                          updateAttack(idx, { damageType: e.target.value })
+                        }
+                        className={INPUT_CLASS}
+                      >
+                        {DAMAGE_TYPES.map((dt) => (
+                          <option key={dt} value={dt}>
+                            {dt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>
+                        Extra Damage <span className="font-normal text-stone-400">(volitelné)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={entry.attack.extraDamage ?? ''}
+                        onChange={(e) =>
+                          updateAttack(idx, { extraDamage: e.target.value })
+                        }
+                        placeholder="+ 1d6 poison"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <textarea
                 rows={2}
                 value={entry.description}
                 onChange={(e) =>
                   updateEntry(idx, { description: e.target.value })
                 }
-                placeholder="Popis efektu, útoku (+4 to hit, 1d6+2 slashing)…"
+                placeholder={
+                  entry.attack
+                    ? 'Volitelný doplňující efekt (např. DC 13 STR save or knocked Prone)…'
+                    : 'Popis akce / schopnosti…'
+                }
                 className={INPUT_CLASS}
               />
             </div>
@@ -321,29 +478,33 @@ function StatBlockEditorFields({
       </div>
 
       <NamedEntryListEditor
+        title="Actions (Útoky & Akce)"
+        entries={data.actions}
+        onChange={(actions) => update({ actions })}
+        allowAttack
+      />
+      <NamedEntryListEditor
         title="Traits / Special Abilities"
         entries={data.traits}
         onChange={(traits) => update({ traits })}
       />
       <NamedEntryListEditor
-        title="Actions"
-        entries={data.actions}
-        onChange={(actions) => update({ actions })}
-      />
-      <NamedEntryListEditor
         title="Bonus Actions"
         entries={data.bonusActions ?? []}
         onChange={(bonusActions) => update({ bonusActions })}
+        allowAttack
       />
       <NamedEntryListEditor
         title="Reactions"
         entries={data.reactions ?? []}
         onChange={(reactions) => update({ reactions })}
+        allowAttack
       />
       <NamedEntryListEditor
         title="Legendary Actions"
         entries={data.legendaryActions ?? []}
         onChange={(legendaryActions) => update({ legendaryActions })}
+        allowAttack
       />
     </div>
   );

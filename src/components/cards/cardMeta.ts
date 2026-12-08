@@ -1,4 +1,5 @@
 import type {
+  AttackKind,
   Card,
   CardType,
   CreatureData,
@@ -141,6 +142,29 @@ export const ITEM_RARITIES = [
   'Legendary',
   'Artifact',
   'Varies',
+];
+
+export const ATTACK_KINDS: Array<{ value: AttackKind; label: string }> = [
+  { value: 'melee-weapon', label: 'Melee Weapon Attack' },
+  { value: 'ranged-weapon', label: 'Ranged Weapon Attack' },
+  { value: 'melee-spell', label: 'Melee Spell Attack' },
+  { value: 'ranged-spell', label: 'Ranged Spell Attack' },
+];
+
+export const DAMAGE_TYPES = [
+  'bludgeoning',
+  'piercing',
+  'slashing',
+  'acid',
+  'cold',
+  'fire',
+  'force',
+  'lightning',
+  'necrotic',
+  'poison',
+  'psychic',
+  'radiant',
+  'thunder',
 ];
 
 export function formatAbilityModifier(score: number): string {
@@ -326,17 +350,19 @@ export function buildCardPlainText(card: Card): string {
       }
       const sb = card.data.statBlock;
       if (card.data.statBlockMode === 'inline' && sb) {
+        const entryText = (e: { name: string; description: string; attack?: { damage: string; damageType: string; toHit: string } }) =>
+          `${e.name} ${e.attack ? `${e.attack.toHit} ${e.attack.damage} ${e.attack.damageType}` : ''} ${e.description}`;
         chunks.push(
           sb.size,
           sb.creatureType,
           sb.cr,
           sb.senses ?? '',
           sb.languages ?? '',
-          ...sb.traits.map((e) => `${e.name} ${e.description}`),
-          ...sb.actions.map((e) => `${e.name} ${e.description}`),
-          ...(sb.bonusActions ?? []).map((e) => `${e.name} ${e.description}`),
-          ...(sb.reactions ?? []).map((e) => `${e.name} ${e.description}`),
-          ...(sb.legendaryActions ?? []).map((e) => `${e.name} ${e.description}`),
+          ...sb.traits.map(entryText),
+          ...sb.actions.map(entryText),
+          ...(sb.bonusActions ?? []).map(entryText),
+          ...(sb.reactions ?? []).map(entryText),
+          ...(sb.legendaryActions ?? []).map(entryText),
         );
       }
       break;

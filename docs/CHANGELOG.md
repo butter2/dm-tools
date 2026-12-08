@@ -15,6 +15,7 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
   - Karta **Postava / Tvor** podporuje přímé napojení karet **Lokací**, **Itemů** a **Spellů**; karta **Lokace** podporuje napojení **Postav/Tvorů** a **Itemů**.
   - `CardRenderer` zobrazuje napojené karty jako klikatelné pilulky (připravené i pro plovoucí okna na DM stole), vykresluje i šablonový stat block přímo uvnitř karty a automaticky zobrazuje sekci **„Provázáno z jiných karet“** (zpětné vazby).
 - **Podfiltr v seznamu karet (`CardListView`):** Při vybrání kategorie *Postavy & Tvorové* přibyl rychlý podfiltr `Vše` / `S roleplay sekcí (NPC)` / `Se stat blockem (bojové)`.
+- **Strukturované útoky v akcích stat blocku (`AttackSpec`):** Sekce `Actions`, `Bonus Actions`, `Reactions` a `Legendary Actions` mají tlačítko **`+ Přidat útok`** (typ útoku `Melee/Ranged Weapon & Spell`, `+To Hit`, `Reach/Range`, `Damage`, `Damage Type`, volitelný `Extra Damage` a doplňující efekt) vedle obecných akcí (`Multiattack`, `Fire Breath`…). V `CardRenderer` se útoky vykreslují přehledně s výraznými badgemi připravenými pro budoucí 1-click Dice Roller.
 
 ---
 

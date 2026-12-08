@@ -62,9 +62,25 @@ export interface SessionRuntimeState {
   updatedAt: string;
 }
 
+export type AttackKind =
+  | 'melee-weapon'
+  | 'ranged-weapon'
+  | 'melee-spell'
+  | 'ranged-spell';
+
+export interface AttackSpec {
+  kind: AttackKind;
+  toHit: string;
+  reachOrRange: string;
+  damage: string;
+  damageType: string;
+  extraDamage?: string;
+}
+
 export interface NamedEntry {
   name: string;
   description: string;
+  attack?: AttackSpec;
 }
 
 export interface StatBlockData {

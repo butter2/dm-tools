@@ -13,6 +13,7 @@ import type {
   StatBlockData,
 } from '../../types/models';
 import {
+  ATTACK_KINDS,
   CARD_TYPE_META,
   RULE_CATEGORIES,
   extractPlainTextFromRichDoc,
@@ -123,17 +124,61 @@ function EntrySection({
       <h3 className="border-b border-red-800/30 pb-1 text-sm font-bold uppercase tracking-wider text-red-900 dark:border-red-400/30 dark:text-red-300">
         {title}
       </h3>
-      <div className="space-y-2 text-sm leading-relaxed">
-        {entries.map((entry, idx) => (
-          <p key={`${entry.name}-${idx}`} className="whitespace-pre-wrap">
-            <span className="font-bold italic text-stone-900 dark:text-stone-100">
-              {entry.name}.
-            </span>{' '}
-            <span className="text-stone-700 dark:text-stone-300">
-              {entry.description}
-            </span>
-          </p>
-        ))}
+      <div className="space-y-2.5 text-sm leading-relaxed">
+        {entries.map((entry, idx) => {
+          const attackLabel = entry.attack
+            ? ATTACK_KINDS.find((k) => k.value === entry.attack?.kind)?.label ??
+              entry.attack.kind
+            : null;
+          return (
+            <div key={`${entry.name}-${idx}`} className="space-y-1">
+              {entry.attack ? (
+                <div className="rounded-xl border border-rose-200/70 bg-rose-50/40 px-3 py-2 dark:border-rose-900/50 dark:bg-rose-950/20">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-bold text-stone-900 dark:text-stone-100">
+                      {entry.name}
+                    </span>
+                    <span className="text-xs italic text-stone-500 dark:text-stone-400">
+                      ({attackLabel})
+                    </span>
+                    {entry.attack.toHit && (
+                      <span className="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-900 dark:bg-rose-900/50 dark:text-rose-200">
+                        {entry.attack.toHit} to hit
+                      </span>
+                    )}
+                    {entry.attack.reachOrRange && (
+                      <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                        {entry.attack.reachOrRange}
+                      </span>
+                    )}
+                    {entry.attack.damage && (
+                      <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
+                        {entry.attack.damage} {entry.attack.damageType}
+                        {entry.attack.extraDamage
+                          ? ` ${entry.attack.extraDamage}`
+                          : ''}
+                      </span>
+                    )}
+                  </div>
+                  {entry.description && (
+                    <p className="mt-1 whitespace-pre-wrap text-xs text-stone-700 dark:text-stone-300">
+                      {entry.description}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="whitespace-pre-wrap">
+                  <span className="font-bold italic text-stone-900 dark:text-stone-100">
+                    {entry.name}.
+                  </span>{' '}
+                  <span className="text-stone-700 dark:text-stone-300">
+                    {entry.description}
+                  </span>
+                </p>
+              )}
+            </div>
+          );
+        })}
       </div>
     </section>
   );
