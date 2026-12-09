@@ -4,6 +4,17 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
 
 ---
 
+## [Milník 5.2] — Rychlé načítání seznamu karet: Lazy load, cache & perzistence filtrů/scrollu (2026-12-09)
+
+### Opraveno & Zrychleno
+- **Zustand store pro stav seznamu karet (`src/store/useCardsViewStore.ts`):**
+  - Drží přepínač *Globální / Všechny karty*, zvolený typ karty, podfiltr *Postav & Tvorů*, filtr edice, text hledání, přepínač *Zobrazit dílčí schopnosti SRD monster*, aktivní záložku kampaně (*Sessions / Karty*) i přesnou `scrollY` pozici a počet načtených karet.
+  - Lehká in-memory cache posledních načtených karet odstraňuje bliknutí „Načítám karty…“ při kroku zpět a umožňuje okamžitou obnovu scroll pozice na pixel.
+- **Postupné vykreslování / Lazy Load (`CardListView.tsx`, `CardsPage.tsx`, `CampaignDetailPage.tsx`):**
+  - Místo renderování všech 1 345+ karet najednou se vykresluje po dávkách **60 položek** s automatickým dočítáním přes `IntersectionObserver` (`rootMargin: 400px`) i záložním tlačítkem „Načíst další“. Návrat z detailu karty je nyní okamžitý.
+
+---
+
 ## [Milník 5.1] — Nativní TipTap tabulky & plný Markdown převodník pro SRD (2026-12-09)
 
 ### Přidáno & Opraveno

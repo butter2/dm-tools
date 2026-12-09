@@ -1,19 +1,33 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus } from 'lucide-react';
 import { db } from '../db/database';
+import { useCardsViewStore } from '../store/useCardsViewStore';
 import { CardListView } from '../components/cards/CardListView';
 
 export function CardsPage() {
-  const [scopeFilter, setScopeFilter] = useState<'global' | 'all'>('global');
+  const scopeFilter = useCardsViewStore((s) => s.globalScopeFilter);
+  const setScopeFilter = useCardsViewStore((s) => s.setGlobalScopeFilter);
+  const cacheKey = `global:${scopeFilter}`;
+  const cached = useCardsViewStore((s) => s.cachedCards[cacheKey]);
+  const setCachedCards = useCardsViewStore((s) => s.setCachedCards);
 
-  const cards = useLiveQuery(async () => {
+  const liveCards = useLiveQuery(async () => {
     if (scopeFilter === 'global') {
       return db.cards.where('scope').equals('global').toArray();
     }
     return db.cards.toArray();
   }, [scopeFilter]);
+
+  useEffect(() => {
+    if (liveCards !== undefined) {
+      setCachedCards(cacheKey, liveCards);
+    }
+  }, [liveCards, cacheKey, setCachedCards]);
+
+  // Okamžitě použijeme cache při návratu zpět (nulové bliknutí a okamžitá obnova scrollu)
+  const cards = liveCards ?? cached;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
@@ -36,7 +50,7 @@ export function CardsPage() {
         </Link>
       </div>
 
-      {/* Přepínač rozsahu (Globální vs. Vše vč. kampaňových) */}
+      {/* Přepínač rozsahu (drží si stav v useCardsViewStore i po návratu zpět) */}
       <div className="mt-5 flex gap-1 border-b border-stone-200 dark:border-stone-800">
         <button
           type="button"
@@ -69,11 +83,12 @@ export function CardsPage() {
           </div>
         ) : (
           <CardListView
+            viewKey="global"
             cards={cards}
             newCardUrl="/cards/new?scope=global"
             showRulesetFilter
             emptyTitle="Zatím tu nemáš žádné globální karty"
-            emptyDescription="Můžeš si rovnou založit vlastní pravidlo, spell, monstrum nebo item. Import kompletního SRD 5e 2014 balíčku přidáme v Milníku 5."
+            emptyDescription="Můžeš si založit vlastní kartu nebo v Nastavení načíst SRD 5e 2014 balíček."
           />
         )}
       </div>

@@ -1,7 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { deleteCard } from '../../db/cardRepository';
+import {
+  DEFAULT_PAGE_SIZE,
+  createDefaultFilterState,
+  useCardsViewStore,
+} from '../../store/useCardsViewStore';
 import type { Card, CardType, Ruleset } from '../../types/models';
 import {
   ACTION_SLOTS,
@@ -15,6 +20,8 @@ import {
 import { CardTypeIcon } from './CardTypeIcon';
 
 interface CardListViewProps {
+  /** Unikátní klíč pohledu pro zapamatování filtrů a pozice scrollu (např. 'global' nebo 'campaign:<id>') */
+  viewKey: string;
   cards: Card[];
   newCardUrl: string;
   newCardLabel?: string;
@@ -22,6 +29,8 @@ interface CardListViewProps {
   emptyTitle?: string;
   emptyDescription?: string;
 }
+
+const DEFAULT_STATE = createDefaultFilterState();
 
 function getCardSubtitle(card: Card): string {
   switch (card.type) {
@@ -95,6 +104,7 @@ function getCardSubtitle(card: Card): string {
 }
 
 export function CardListView({
+  viewKey,
   cards,
   newCardUrl,
   newCardLabel = 'Nová karta',
@@ -102,13 +112,18 @@ export function CardListView({
   emptyTitle = 'Zatím tu nejsou žádné karty',
   emptyDescription = 'Vytvoř první kartu (postavu/tvora, lokaci, item, spell nebo pravidlo).',
 }: CardListViewProps) {
-  const [selectedType, setSelectedType] = useState<CardType | 'all'>('all');
-  const [creatureSubFilter, setCreatureSubFilter] = useState<
-    'all' | 'roleplay' | 'statblock'
-  >('all');
-  const [selectedRuleset, setSelectedRuleset] = useState<Ruleset | 'all'>('all');
-  const [showHiddenSubcards, setShowHiddenSubcards] = useState(false);
-  const [query, setQuery] = useState('');
+  const viewState = useCardsViewStore((s) => s.views[viewKey] ?? DEFAULT_STATE);
+  const updateView = useCardsViewStore((s) => s.updateView);
+
+  const {
+    selectedType,
+    creatureSubFilter,
+    selectedRuleset,
+    showHiddenSubcards,
+    query,
+    visibleCount,
+    scrollY,
+  } = viewState;
 
   const visibleBaseCards = useMemo(
     () =>
@@ -168,10 +183,65 @@ export function CardListView({
     query,
   ]);
 
+  const renderedCards = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount],
+  );
+  const hasMore = visibleCount < filtered.length;
+
+  // Sledování aktuální scroll pozice a její uložení při odchodu z obrazovky
+  const latestScrollRef = useRef(scrollY);
+  const restoredForKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const onScroll = () => {
+      latestScrollRef.current = window.scrollY;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      updateView(viewKey, { scrollY: latestScrollRef.current });
+    };
+  }, [viewKey, updateView]);
+
+  // Okamžitá obnova uložené scroll pozice po návratu na seznam
+  useLayoutEffect(() => {
+    if (restoredForKeyRef.current === viewKey) return;
+    if (cards.length === 0) return;
+    restoredForKeyRef.current = viewKey;
+    if (scrollY > 0) {
+      window.scrollTo({ top: scrollY, behavior: 'instant' as ScrollBehavior });
+      latestScrollRef.current = scrollY;
+    }
+  }, [viewKey, cards.length, scrollY]);
+
+  // Automatický lazy load dalších +60 karet při doscrollování k patičce seznamu
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!hasMore || !sentinelRef.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          updateView(viewKey, {
+            visibleCount: visibleCount + DEFAULT_PAGE_SIZE,
+          });
+        }
+      },
+      { rootMargin: '400px' },
+    );
+    observer.observe(sentinelRef.current);
+    return () => observer.disconnect();
+  }, [hasMore, visibleCount, viewKey, updateView]);
+
   const handleDelete = async (card: Card) => {
     const ok = window.confirm(`Opravdu smazat kartu „${card.title}“?`);
     if (!ok) return;
     await deleteCard(card.id);
+  };
+
+  const saveScrollNow = () => {
+    latestScrollRef.current = window.scrollY;
+    updateView(viewKey, { scrollY: window.scrollY });
   };
 
   return (
@@ -183,7 +253,13 @@ export function CardListView({
           <input
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) =>
+              updateView(viewKey, {
+                query: e.target.value,
+                visibleCount: DEFAULT_PAGE_SIZE,
+                scrollY: 0,
+              })
+            }
             placeholder="Filtrovat podle názvu, aliasu, tagu…"
             className="h-10 w-full rounded-xl border border-stone-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-stone-700 dark:bg-stone-900"
           />
@@ -196,12 +272,18 @@ export function CardListView({
                 ['all', 'Vše'],
                 ['5e-2014', '2014'],
                 ['5e-2024', '2024'],
-              ] as const
+              ] as Array<[Ruleset | 'all', string]>
             ).map(([val, label]) => (
               <button
                 key={val}
                 type="button"
-                onClick={() => setSelectedRuleset(val)}
+                onClick={() =>
+                  updateView(viewKey, {
+                    selectedRuleset: val,
+                    visibleCount: DEFAULT_PAGE_SIZE,
+                    scrollY: 0,
+                  })
+                }
                 className={`rounded-lg px-2.5 py-1.5 transition ${
                   selectedRuleset === val
                     ? 'bg-amber-600 text-white'
@@ -219,10 +301,14 @@ export function CardListView({
       <div className="flex flex-wrap gap-1.5">
         <button
           type="button"
-          onClick={() => {
-            setSelectedType('all');
-            setCreatureSubFilter('all');
-          }}
+          onClick={() =>
+            updateView(viewKey, {
+              selectedType: 'all',
+              creatureSubFilter: 'all',
+              visibleCount: DEFAULT_PAGE_SIZE,
+              scrollY: 0,
+            })
+          }
           className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
             selectedType === 'all'
               ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
@@ -240,7 +326,13 @@ export function CardListView({
             <button
               key={type}
               type="button"
-              onClick={() => setSelectedType(type)}
+              onClick={() =>
+                updateView(viewKey, {
+                  selectedType: type,
+                  visibleCount: DEFAULT_PAGE_SIZE,
+                  scrollY: 0,
+                })
+              }
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 active
                   ? `${meta.badgeClass} ring-2 ring-amber-500/50`
@@ -269,7 +361,13 @@ export function CardListView({
             <button
               key={val}
               type="button"
-              onClick={() => setCreatureSubFilter(val)}
+              onClick={() =>
+                updateView(viewKey, {
+                  creatureSubFilter: val,
+                  visibleCount: DEFAULT_PAGE_SIZE,
+                  scrollY: 0,
+                })
+              }
               className={`rounded-lg px-2.5 py-1 font-medium transition ${
                 creatureSubFilter === val
                   ? 'bg-rose-100 text-rose-900 dark:bg-rose-900/40 dark:text-rose-200'
@@ -282,14 +380,19 @@ export function CardListView({
         </div>
       )}
 
-      {/* Přepínač pro dílčí schopnosti SRD monster (aby nezaplevelovaly katalog) */}
+      {/* Přepínač pro dílčí schopnosti SRD monster (drží si stav v store) */}
       {hiddenCount > 0 &&
         (selectedType === 'ability' || selectedType === 'all') && (
           <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
             <input
               type="checkbox"
               checked={showHiddenSubcards}
-              onChange={(e) => setShowHiddenSubcards(e.target.checked)}
+              onChange={(e) =>
+                updateView(viewKey, {
+                  showHiddenSubcards: e.target.checked,
+                  visibleCount: DEFAULT_PAGE_SIZE,
+                })
+              }
               className="h-3.5 w-3.5 accent-amber-600"
             />
             <span>
@@ -298,7 +401,7 @@ export function CardListView({
           </label>
         )}
 
-      {/* Seznam karet */}
+      {/* Seznam karet (postupně načítaný po 60 položkách) */}
       {cards.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-stone-300 bg-white/60 p-10 text-center dark:border-stone-700 dark:bg-stone-900/40">
           <h3 className="text-base font-semibold">{emptyTitle}</h3>
@@ -319,7 +422,7 @@ export function CardListView({
         </div>
       ) : (
         <div className="space-y-2">
-          {filtered.map((card) => {
+          {renderedCards.map((card) => {
             const meta = CARD_TYPE_META[card.type];
             const subtitle = getCardSubtitle(card);
             const monsterVariant =
@@ -333,6 +436,7 @@ export function CardListView({
               >
                 <Link
                   to={`/cards/${card.id}`}
+                  onClick={saveScrollNow}
                   className="group flex min-w-0 flex-1 items-center gap-3"
                 >
                   <div
@@ -371,6 +475,7 @@ export function CardListView({
                 <div className="flex shrink-0 items-center gap-1">
                   <Link
                     to={`/cards/${card.id}/edit`}
+                    onClick={saveScrollNow}
                     title="Upravit kartu"
                     className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-stone-600 transition hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700 dark:border-stone-700 dark:text-stone-300 dark:hover:border-amber-600 dark:hover:bg-amber-900/30 dark:hover:text-amber-300"
                   >
@@ -390,6 +495,24 @@ export function CardListView({
               </div>
             );
           })}
+
+          {/* Lazy-load sentinel + záložní tlačítko */}
+          {hasMore && (
+            <div ref={sentinelRef} className="py-4 text-center">
+              <button
+                type="button"
+                onClick={() =>
+                  updateView(viewKey, {
+                    visibleCount: visibleCount + DEFAULT_PAGE_SIZE,
+                  })
+                }
+                className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800"
+              >
+                Zobrazeno {renderedCards.length} z {filtered.length} — Načíst
+                další
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

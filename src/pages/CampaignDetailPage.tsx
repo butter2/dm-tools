@@ -19,6 +19,7 @@ import {
   deleteSession,
   moveSessionOrder,
 } from '../db/repositories';
+import { useCardsViewStore } from '../store/useCardsViewStore';
 import { CardListView } from '../components/cards/CardListView';
 import type { Session } from '../types/models';
 
@@ -126,7 +127,13 @@ function NewSessionModal({
 
 export function CampaignDetailPage() {
   const { campaignId } = useParams<{ campaignId: string }>();
-  const [activeTab, setActiveTab] = useState<'sessions' | 'cards'>('sessions');
+  const activeTab = useCardsViewStore((s) =>
+    campaignId ? (s.campaignTabs[campaignId] ?? 'sessions') : 'sessions',
+  );
+  const setCampaignTab = useCardsViewStore((s) => s.setCampaignTab);
+  const setActiveTab = (tab: 'sessions' | 'cards') => {
+    if (campaignId) setCampaignTab(campaignId, tab);
+  };
   const [newSessionOpen, setNewSessionOpen] = useState(false);
 
   const data = useLiveQuery(async () => {
@@ -355,6 +362,7 @@ export function CampaignDetailPage() {
       {activeTab === 'cards' && (
         <div className="mt-5">
           <CardListView
+            viewKey={`campaign:${campaign.id}`}
             cards={cards}
             newCardUrl={`/cards/new?scope=campaign&campaignId=${campaign.id}`}
             newCardLabel="Vytvořit první kartu kampaně"
