@@ -1,11 +1,22 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AlertTriangle, ArrowLeft, Save } from 'lucide-react';
 import { db } from '../db/database';
 import { createCard, updateCard } from '../db/cardRepository';
 import { createEmptyDoc } from '../db/repositories';
 import { useSettingsStore } from '../store/useSettingsStore';
+import {
+  canUseHistoryBack,
+  getRouteNavState,
+  goBackOrFallback,
+} from '../utils/navigation';
 import type { Card, CardType, RichTextDoc, Ruleset } from '../types/models';
 import {
   CARD_TYPES,
@@ -22,8 +33,10 @@ const INPUT_CLASS =
 export function CardEditPage() {
   const { cardId } = useParams<{ cardId: string }>();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const defaultRuleset = useSettingsStore((s) => s.defaultRuleset);
+  const navState = getRouteNavState(location.state);
 
   const isEditing = Boolean(cardId);
 
@@ -137,35 +150,57 @@ export function CardEditPage() {
       // Copy-on-Write: úprava systémové SRD karty vytvoří upravenou kopii
       if (isEditing && existingCard && !existingCard.isSystem) {
         await updateCard(existingCard.id, payload);
-        navigate(`/cards/${existingCard.id}`);
+        // Pokud uživatel přišel z detailu téže karty, vrátíme se krokem zpět (žádná smyčka v historii)
+        if (
+          navState.from?.pathname === `/cards/${existingCard.id}` &&
+          navState.from.canGoBack &&
+          canUseHistoryBack()
+        ) {
+          navigate(-1);
+        } else {
+          const targetFrom = navState.returnAfterSave ?? navState.from;
+          navigate(`/cards/${existingCard.id}`, {
+            replace: true,
+            state: targetFrom ? { from: targetFrom } : undefined,
+          });
+        }
       } else {
         const created = await createCard({
           ...payload,
           sourceCardId: existingCard?.isSystem ? existingCard.id : undefined,
         });
-        navigate(`/cards/${created.id}`);
+        const targetFrom = navState.returnAfterSave ?? navState.from;
+        navigate(`/cards/${created.id}`, {
+          replace: true,
+          state: targetFrom ? { from: targetFrom } : undefined,
+        });
       }
     } finally {
       setSaving(false);
     }
   };
 
-  const backUrl = isEditing
+  const fallbackBackUrl = isEditing
     ? `/cards/${cardId}`
     : paramCampaignId
       ? `/campaigns/${paramCampaignId}`
       : '/cards';
+  const backLabel = navState.from?.label ?? 'Zpět';
+  const handleCancel = () => {
+    goBackOrFallback(navigate, navState.from, fallbackBackUrl);
+  };
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to={backUrl}
+        <button
+          type="button"
+          onClick={handleCancel}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-amber-700 dark:text-stone-400 dark:hover:text-amber-400"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Zpět</span>
-        </Link>
+          <span>{backLabel}</span>
+        </button>
         <h1 className="text-lg font-bold">
           {isEditing ? `Upravit kartu: ${existingCard?.title}` : 'Nová karta'}
         </h1>
@@ -361,12 +396,13 @@ export function CardEditPage() {
 
         {/* Spodní lišta uložení */}
         <div className="flex items-center justify-end gap-3 pb-8">
-          <Link
-            to={backUrl}
+          <button
+            type="button"
+            onClick={handleCancel}
             className="rounded-xl px-4 py-2.5 text-sm font-medium text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
           >
             Zrušit
-          </Link>
+          </button>
           <button
             type="submit"
             disabled={!title.trim() || saving}

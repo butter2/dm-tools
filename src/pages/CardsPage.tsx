@@ -4,7 +4,14 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus } from 'lucide-react';
 import { db } from '../db/database';
 import { useCardsViewStore } from '../store/useCardsViewStore';
+import type { ReturnOrigin } from '../utils/navigation';
 import { CardListView } from '../components/cards/CardListView';
+
+const CARDS_ORIGIN: ReturnOrigin = {
+  pathname: '/cards',
+  label: 'Zpět na seznam karet',
+  canGoBack: true,
+};
 
 export function CardsPage() {
   const scopeFilter = useCardsViewStore((s) => s.globalScopeFilter);
@@ -43,6 +50,7 @@ export function CardsPage() {
 
         <Link
           to="/cards/new?scope=global"
+          state={{ from: CARDS_ORIGIN }}
           className="flex h-11 items-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700"
         >
           <Plus className="h-4 w-4" />
@@ -85,6 +93,7 @@ export function CardsPage() {
           <CardListView
             viewKey="global"
             cards={cards}
+            backOrigin={CARDS_ORIGIN}
             newCardUrl="/cards/new?scope=global"
             showRulesetFilter
             emptyTitle="Zatím tu nemáš žádné globální karty"

@@ -4,6 +4,7 @@ import {
   EyeOff,
   Link2,
   Quote,
+  ScrollText,
   Shield,
   Sparkles,
   Swords,
@@ -44,6 +45,7 @@ interface CardRendererProps {
   card: Card;
   compact?: boolean;
   onCardLinkClick?: (cardId: string) => void;
+  ownerCampaign?: { id: string; name: string };
 }
 
 function CardTitleLink({
@@ -1090,12 +1092,23 @@ export function CardRenderer({
   card,
   compact = false,
   onCardLinkClick,
+  ownerCampaign,
 }: CardRendererProps) {
   const navigate = useNavigate();
   const meta = CARD_TYPE_META[card.type];
   const bodyText = extractPlainTextFromRichDoc(card.body);
   const handleCardLink =
-    onCardLinkClick ?? ((targetId: string) => navigate(`/cards/${targetId}`));
+    onCardLinkClick ??
+    ((targetId: string) =>
+      navigate(`/cards/${targetId}`, {
+        state: {
+          from: {
+            pathname: `/cards/${card.id}`,
+            label: `Zpět na ${card.title}`,
+            canGoBack: true,
+          },
+        },
+      }));
   const monsterVariant =
     card.type === 'creature' &&
     !hasRoleplayContent(card.data.roleplay) &&
@@ -1128,6 +1141,17 @@ export function CardRenderer({
                 SRD
               </span>
             )}
+
+            {ownerCampaign && (
+              <Link
+                to={`/campaigns/${ownerCampaign.id}`}
+                title={`Přejít do kampaně ${ownerCampaign.name}`}
+                className="inline-flex items-center gap-1 rounded-md bg-amber-100/80 px-2 py-1 text-xs font-semibold text-amber-800 transition hover:bg-amber-200/80 dark:bg-amber-900/40 dark:text-amber-300 dark:hover:bg-amber-900/60"
+              >
+                <ScrollText className="h-3 w-3 shrink-0" />
+                <span>{ownerCampaign.name}</span>
+              </Link>
+            )}
           </div>
 
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
@@ -1150,22 +1174,22 @@ export function CardRenderer({
 
       {/* Typově specifická sekce */}
       {card.type === 'creature' && (
-        <CreatureBlock data={card.data} onCardLinkClick={onCardLinkClick} />
+        <CreatureBlock data={card.data} onCardLinkClick={handleCardLink} />
       )}
       {card.type === 'ability' && (
         <AbilityStandaloneBlock
           data={card.data}
-          onCardLinkClick={onCardLinkClick}
+          onCardLinkClick={handleCardLink}
         />
       )}
       {card.type === 'spell' && (
-        <SpellBlock data={card.data} onCardLinkClick={onCardLinkClick} />
+        <SpellBlock data={card.data} onCardLinkClick={handleCardLink} />
       )}
       {card.type === 'location' && (
-        <LocationBlock data={card.data} onCardLinkClick={onCardLinkClick} />
+        <LocationBlock data={card.data} onCardLinkClick={handleCardLink} />
       )}
       {card.type === 'item' && (
-        <ItemBlock data={card.data} onCardLinkClick={onCardLinkClick} />
+        <ItemBlock data={card.data} onCardLinkClick={handleCardLink} />
       )}
       {card.type === 'rule' && <RuleBlock data={card.data} />}
       {card.type === 'note' && card.data.category && (
@@ -1191,7 +1215,7 @@ export function CardRenderer({
       )}
 
       {/* Automatické zpětné vazby */}
-      <BacklinksSection cardId={card.id} onCardLinkClick={onCardLinkClick} />
+      <BacklinksSection cardId={card.id} onCardLinkClick={handleCardLink} />
 
       {/* Tagy */}
       {card.tags.length > 0 && (

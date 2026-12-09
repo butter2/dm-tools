@@ -6,6 +6,7 @@ import { db } from '../../db/database';
 import { useUiStore } from '../../store/useUiStore';
 import { useTableStore } from '../../store/useTableStore';
 import type { Session } from '../../types/models';
+import { inferOriginFromPathname } from '../../utils/navigation';
 import {
   CARD_TYPE_META,
   hasRoleplayContent,
@@ -177,7 +178,9 @@ export function CommandSearchModal() {
     if (activeSessionId) {
       openCardOnTable(cardId);
     } else {
-      navigate(`/cards/${cardId}`);
+      navigate(`/cards/${cardId}`, {
+        state: { from: inferOriginFromPathname(location.pathname) },
+      });
     }
   };
 

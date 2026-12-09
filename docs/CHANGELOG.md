@@ -4,6 +4,20 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
 
 ---
 
+## [Milník 6.1] — Kontextová navigace & čistý krok Zpět napříč aplikací (2026-12-09)
+
+### Opraveno & Vylepšeno
+- **Jednotný navigační kontext (`src/utils/navigation.ts`):**
+  - Všechny vstupy na detail a editor karet (`CardListView`, `CardsPage`, `CampaignDetailPage`, `FloatingCardWindow`, `SessionEditPage`, `CardRenderer`, `CommandSearchModal`, `DmScreenOverlay`) nyní předávají reálný původ (`location.state.from`).
+  - Šipka `← Zpět` na detailu i v editoru karty se vždy vrací přes skutečnou historii prohlížeče (`navigate(-1)` s bezpečným fallbackem při přímém otevření URL), takže kampaňová karta otevřená z *Karty & Pravidla* vrátí zpět na `/cards`, karta z plovoucího okna nebo `@pilulky` v editoru vrátí zpět do dané session a vnořené prokliky mezi kartami (*Goblin → Scimitar*) se korektně vrací krok za krokem.
+- **Konec cyklování historie po editaci (`CardEditPage.tsx`, `CardDetailPage.tsx`):**
+  - Uložení existující karty otevřené z detailu se vrací přes `navigate(-1)` bez duplikování záznamu v historii; vytvoření nové karty nebo Copy-on-Write kopie SRD používá `replace: true` se zachováním původního `← Zpět`.
+- **Kontextové drobečky & klikací štítek kampaně (`TopActionBar.tsx`, `CardRenderer.tsx`):**
+  - Drobečková navigace v horní liště respektuje trasu, ze které uživatel na kartu přišel (včetně klikatelného návratu na session).
+  - Na detailu kampaňové karty přibyl klikací štítek s názvem kampaně, kterým lze kdykoli záměrně skočit do kampaně, aniž by se přepisovalo tlačítko `← Zpět`.
+
+---
+
 ## [Milník 6] — Export / Import záloh (`.dmtools.json`) & PWA doladění pro tablet (2026-12-09)
 
 ### Přidáno

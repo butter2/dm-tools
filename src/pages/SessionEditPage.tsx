@@ -198,7 +198,15 @@ export function SessionEditPage() {
           }}
           onCardClick={async (cardId) => {
             await persist();
-            navigate(`/cards/${cardId}`);
+            navigate(`/cards/${cardId}`, {
+              state: {
+                from: {
+                  pathname: `/sessions/${session.id}/edit`,
+                  label: `Zpět do editoru: ${session.title}`,
+                  canGoBack: true,
+                },
+              },
+            });
           }}
         />
       </div>

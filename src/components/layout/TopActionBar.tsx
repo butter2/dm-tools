@@ -12,9 +12,13 @@ import {
 } from 'lucide-react';
 import { db } from '../../db/database';
 import { useUiStore } from '../../store/useUiStore';
+import { getRouteNavState } from '../../utils/navigation';
 
 export function TopActionBar() {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
+  const navState = getRouteNavState(location.state);
+  const fromPath = navState.from?.pathname ?? '';
   const toggleNav = useUiStore((s) => s.toggleNav);
   const setSearchOpen = useUiStore((s) => s.setSearchOpen);
   const setDmScreenOpen = useUiStore((s) => s.setDmScreenOpen);
@@ -34,17 +38,28 @@ export function TopActionBar() {
     };
   }, []);
 
-  // Extrakce ID pro kontextové breadcrumbs
+  // Extrakce ID pro kontextové breadcrumbs (u karet respektuje odkud uživatel přišel)
   const campaignMatch = pathname.match(/^\/campaigns\/([^/]+)/);
   const sessionMatch = pathname.match(/^\/sessions\/([^/]+)/);
   const cardMatch = pathname.match(/^\/cards\/([^/]+)/);
+  const isCardRoute = pathname.startsWith('/cards');
   const isSessionEdit = pathname.endsWith('/edit') && Boolean(sessionMatch);
   const isCardEdit = pathname.endsWith('/edit') && Boolean(cardMatch);
   const isNewCard = pathname === '/cards/new';
 
+  const fromSessionMatch = isCardRoute
+    ? fromPath.match(/^\/sessions\/([^/]+)/)
+    : null;
+  const fromCampaignMatch = isCardRoute
+    ? fromPath.match(/^\/campaigns\/([^/]+)/)
+    : null;
+  const cameFromGlobalCards =
+    isCardRoute && (fromPath === '/cards' || fromPath.startsWith('/cards/'));
+
+  const effectiveSessionId = sessionMatch?.[1] ?? fromSessionMatch?.[1];
   const activeSession = useLiveQuery(
-    () => (sessionMatch ? db.sessions.get(sessionMatch[1]) : undefined),
-    [sessionMatch?.[1]],
+    () => (effectiveSessionId ? db.sessions.get(effectiveSessionId) : undefined),
+    [effectiveSessionId],
   );
 
   const activeCard = useLiveQuery(
@@ -55,8 +70,13 @@ export function TopActionBar() {
     [cardMatch?.[1]],
   );
 
-  const activeCampaignId =
-    campaignMatch?.[1] ?? activeSession?.campaignId ?? activeCard?.campaignId ?? undefined;
+  const activeCampaignId = cameFromGlobalCards
+    ? undefined
+    : campaignMatch?.[1] ??
+      fromCampaignMatch?.[1] ??
+      activeSession?.campaignId ??
+      activeCard?.campaignId ??
+      undefined;
   const activeCampaign = useLiveQuery(
     () => (activeCampaignId ? db.campaigns.get(activeCampaignId) : undefined),
     [activeCampaignId],
@@ -102,18 +122,27 @@ export function TopActionBar() {
           {activeSession && (
             <>
               <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
-              <span className="truncate font-medium text-stone-900 dark:text-stone-100">
-                {activeSession.title}
-                {isSessionEdit && (
-                  <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-                    Editace
-                  </span>
-                )}
-              </span>
+              {isCardRoute ? (
+                <Link
+                  to={fromPath || `/sessions/${activeSession.id}`}
+                  className="truncate font-medium text-stone-700 hover:text-amber-700 dark:text-stone-300 dark:hover:text-amber-400"
+                >
+                  {activeSession.title}
+                </Link>
+              ) : (
+                <span className="truncate font-medium text-stone-900 dark:text-stone-100">
+                  {activeSession.title}
+                  {isSessionEdit && (
+                    <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                      Editace
+                    </span>
+                  )}
+                </span>
+              )}
             </>
           )}
 
-          {pathname.startsWith('/cards') && !activeCampaign && (
+          {pathname.startsWith('/cards') && !activeCampaign && !activeSession && (
             <>
               <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
               <Link

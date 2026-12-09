@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ExternalLink,
@@ -31,8 +31,14 @@ export function FloatingCardWindow({ win }: FloatingCardWindowProps) {
   const moveWindow = useTableStore((s) => s.moveWindow);
   const toggleWindowSize = useTableStore((s) => s.toggleWindowSize);
   const bringToFront = useTableStore((s) => s.bringToFront);
+  const activeSessionId = useTableStore((s) => s.activeSessionId);
+  const location = useLocation();
 
   const card = useLiveQuery(() => db.cards.get(win.cardId), [win.cardId]);
+  const activeSession = useLiveQuery(
+    () => (activeSessionId ? db.sessions.get(activeSessionId) : undefined),
+    [activeSessionId],
+  );
 
   const dragRef = useRef<{
     pointerId: number;
@@ -178,6 +184,15 @@ export function FloatingCardWindow({ win }: FloatingCardWindowProps) {
           {card && (
             <Link
               to={`/cards/${card.id}`}
+              state={{
+                from: {
+                  pathname: location.pathname,
+                  label: activeSession
+                    ? `Zpět na session ${activeSession.title}`
+                    : 'Zpět na session',
+                  canGoBack: true,
+                },
+              }}
               title="Otevřít celou kartu (detail / editace)"
               className="flex h-9 w-9 items-center justify-center rounded-lg text-stone-500 transition hover:bg-stone-200/80 dark:text-stone-400 dark:hover:bg-stone-800"
             >

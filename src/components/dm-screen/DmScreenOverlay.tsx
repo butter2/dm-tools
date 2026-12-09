@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowLeft,
@@ -16,6 +16,7 @@ import { db } from '../../db/database';
 import { useUiStore } from '../../store/useUiStore';
 import { useTableStore } from '../../store/useTableStore';
 import type { Card, DmScreenPin } from '../../types/models';
+import { inferOriginFromPathname } from '../../utils/navigation';
 import {
   CARD_TYPE_META,
   normalizeSearchText,
@@ -113,6 +114,7 @@ export function DmScreenOverlay() {
   const setDmScreenOpen = useUiStore((s) => s.setDmScreenOpen);
   const activeSessionId = useTableStore((s) => s.activeSessionId);
   const openCardOnTable = useTableStore((s) => s.openCard);
+  const location = useLocation();
   const navigate = useNavigate();
 
   const [filter, setFilter] = useState('');
@@ -160,7 +162,9 @@ export function DmScreenOverlay() {
     if (activeSessionId) {
       openCardOnTable(cardId);
     } else {
-      navigate(`/cards/${cardId}`);
+      navigate(`/cards/${cardId}`, {
+        state: { from: inferOriginFromPathname(location.pathname) },
+      });
     }
   };
 

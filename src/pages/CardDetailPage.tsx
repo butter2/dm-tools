@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowLeft,
@@ -16,13 +16,21 @@ import {
   deleteCard,
   toggleDmScreenPin,
 } from '../db/cardRepository';
+import {
+  canUseHistoryBack,
+  getRouteNavState,
+  goBackOrFallback,
+  type RouteNavState,
+} from '../utils/navigation';
 import { CARD_TYPE_META } from '../components/cards/cardMeta';
 import { CardRenderer } from '../components/cards/CardRenderer';
 
 export function CardDetailPage() {
   const { cardId } = useParams<{ cardId: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
   const [cloneMenuOpen, setCloneMenuOpen] = useState(false);
+  const navState = getRouteNavState(location.state);
 
   const data = useLiveQuery(async () => {
     if (!cardId) return null;
@@ -63,35 +71,57 @@ export function CardDetailPage() {
 
   const { card, isPinned, campaigns, ownerCampaign } = data;
   const meta = CARD_TYPE_META[card.type];
-  const backUrl = ownerCampaign ? `/campaigns/${ownerCampaign.id}` : '/cards';
-  const backLabel = ownerCampaign
-    ? `Zpět do kampaně ${ownerCampaign.name}`
-    : 'Zpět na seznam karet';
+  const fallbackBackUrl = ownerCampaign
+    ? `/campaigns/${ownerCampaign.id}`
+    : '/cards';
+  const backLabel =
+    navState.from?.label ??
+    (ownerCampaign
+      ? `Zpět do kampaně ${ownerCampaign.name}`
+      : 'Zpět na seznam karet');
+
+  const editNavState: RouteNavState = {
+    from: {
+      pathname: `/cards/${card.id}`,
+      label: `Zpět na ${card.title}`,
+      canGoBack: true,
+    },
+    returnAfterSave: navState.from,
+  };
+
+  const handleBack = () => {
+    goBackOrFallback(navigate, navState.from, fallbackBackUrl);
+  };
 
   const handleDelete = async () => {
     const ok = window.confirm(`Opravdu smazat kartu „${card.title}“?`);
     if (!ok) return;
     await deleteCard(card.id);
-    navigate(backUrl);
+    if (navState.from?.canGoBack && canUseHistoryBack()) {
+      navigate(-1);
+    } else {
+      navigate(navState.from?.pathname ?? fallbackBackUrl, { replace: true });
+    }
   };
 
   const handleClone = async (scope: 'global' | 'campaign', campaignId: string | null) => {
     const cloned = await cloneCard(card, { scope, campaignId });
     setCloneMenuOpen(false);
-    navigate(`/cards/${cloned.id}/edit`);
+    navigate(`/cards/${cloned.id}/edit`, { state: editNavState });
   };
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       {/* Horní lišta akcí */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to={backUrl}
+        <button
+          type="button"
+          onClick={handleBack}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-amber-700 dark:text-stone-400 dark:hover:text-amber-400"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>{backLabel}</span>
-        </Link>
+        </button>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -164,6 +194,7 @@ export function CardDetailPage() {
 
           <Link
             to={`/cards/${card.id}/edit`}
+            state={editNavState}
             className="flex h-10 items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 text-sm font-semibold text-white transition hover:bg-amber-700"
           >
             <Pencil className="h-4 w-4" />
@@ -187,7 +218,7 @@ export function CardDetailPage() {
       <article
         className={`mt-5 rounded-2xl border border-stone-200 border-t-4 bg-[var(--paper-surface)] p-6 shadow-xs dark:border-stone-800 sm:p-8 ${meta.accentBorderClass}`}
       >
-        <CardRenderer card={card} />
+        <CardRenderer card={card} ownerCampaign={ownerCampaign} />
       </article>
     </div>
   );

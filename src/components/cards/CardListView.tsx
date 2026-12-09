@@ -8,6 +8,7 @@ import {
   useCardsViewStore,
 } from '../../store/useCardsViewStore';
 import type { Card, CardType, Ruleset } from '../../types/models';
+import type { ReturnOrigin } from '../../utils/navigation';
 import {
   ACTION_SLOTS,
   CARD_TYPES,
@@ -23,6 +24,8 @@ interface CardListViewProps {
   /** Unikátní klíč pohledu pro zapamatování filtrů a pozice scrollu (např. 'global' nebo 'campaign:<id>') */
   viewKey: string;
   cards: Card[];
+  /** Kontext pro tlačítko Zpět při otevření nebo editaci karty z tohoto seznamu */
+  backOrigin?: ReturnOrigin;
   newCardUrl: string;
   newCardLabel?: string;
   showRulesetFilter?: boolean;
@@ -106,12 +109,14 @@ function getCardSubtitle(card: Card): string {
 export function CardListView({
   viewKey,
   cards,
+  backOrigin,
   newCardUrl,
   newCardLabel = 'Nová karta',
   showRulesetFilter = false,
   emptyTitle = 'Zatím tu nejsou žádné karty',
   emptyDescription = 'Vytvoř první kartu (postavu/tvora, lokaci, item, spell nebo pravidlo).',
 }: CardListViewProps) {
+  const linkState = backOrigin ? { from: backOrigin } : undefined;
   const viewState = useCardsViewStore((s) => s.views[viewKey] ?? DEFAULT_STATE);
   const updateView = useCardsViewStore((s) => s.updateView);
 
@@ -410,6 +415,7 @@ export function CardListView({
           </p>
           <Link
             to={newCardUrl}
+            state={linkState}
             className="mt-4 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-700"
           >
             <Plus className="h-4 w-4" />
@@ -436,6 +442,7 @@ export function CardListView({
               >
                 <Link
                   to={`/cards/${card.id}`}
+                  state={linkState}
                   onClick={saveScrollNow}
                   className="group flex min-w-0 flex-1 items-center gap-3"
                 >
@@ -475,6 +482,7 @@ export function CardListView({
                 <div className="flex shrink-0 items-center gap-1">
                   <Link
                     to={`/cards/${card.id}/edit`}
+                    state={linkState}
                     onClick={saveScrollNow}
                     title="Upravit kartu"
                     className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-stone-600 transition hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700 dark:border-stone-700 dark:text-stone-300 dark:hover:border-amber-600 dark:hover:bg-amber-900/30 dark:hover:text-amber-300"

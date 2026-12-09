@@ -27,6 +27,7 @@ import {
   moveSessionOrder,
 } from '../db/repositories';
 import { useCardsViewStore } from '../store/useCardsViewStore';
+import type { ReturnOrigin } from '../utils/navigation';
 import { CardListView } from '../components/cards/CardListView';
 import type { Session } from '../types/models';
 
@@ -180,6 +181,11 @@ export function CampaignDetailPage() {
   }
 
   const { campaign, sessions, cards } = data;
+  const campaignOrigin: ReturnOrigin = {
+    pathname: `/campaigns/${campaign.id}`,
+    label: `Zpět do kampaně ${campaign.name}`,
+    canGoBack: true,
+  };
 
   const handleDeleteSession = async (session: Session) => {
     const ok = window.confirm(`Opravdu smazat session „${session.title}“?`);
@@ -248,6 +254,7 @@ export function CampaignDetailPage() {
           ) : (
             <Link
               to={`/cards/new?scope=campaign&campaignId=${campaign.id}`}
+              state={{ from: campaignOrigin }}
               className="flex h-11 items-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700"
             >
               <Plus className="h-4 w-4" />
@@ -406,6 +413,7 @@ export function CampaignDetailPage() {
           <CardListView
             viewKey={`campaign:${campaign.id}`}
             cards={cards}
+            backOrigin={campaignOrigin}
             newCardUrl={`/cards/new?scope=campaign&campaignId=${campaign.id}`}
             newCardLabel="Vytvořit první kartu kampaně"
             emptyTitle={`V kampani „${campaign.name}“ zatím nejsou žádné karty`}
