@@ -15,6 +15,8 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
   - Doplněny Apple/Android standalone PWA meta tagy (`viewport-fit=cover`, `apple-mobile-web-app-capable`, `apple-touch-icon`) a rozšířen Web App Manifest (`id`, `start_url`, `lang: 'cs'`, `orientation: 'any'`).
   - Automatické hlídání hranic plovoucích oken při otočení tabletu (`clampWindowsToViewport()` na `resize` a `orientationchange`) + větší dotykové ovládací prvky v hlavičce oken (`36×36px`) a větší checkboxy na dotykových zařízeních (`pointer: coarse`).
   - Přidán nenápadný **Offline** indikátor do horní lišty (`TopActionBar`), když je tablet bez připojení.
+- **Licence & Zdroje pravidel (`README.md`, `SettingsPage.tsx`):**
+  - Doplněna oficiální CC-BY-4.0 citace pro D&D 5e SRD 5.1 (Wizards of the Coast LLC) a uvedení zdroje `5e-bits / 5e-database` (MIT).
 
 ---
 

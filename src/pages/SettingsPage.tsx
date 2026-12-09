@@ -12,6 +12,7 @@ import {
   Monitor,
   Moon,
   RotateCcw,
+  Scale,
   Shield,
   Sun,
   SunMedium,
@@ -625,6 +626,50 @@ export function SettingsPage() {
               <span>Resetovat lokální databázi</span>
             </button>
           </div>
+        </section>
+
+        {/* Licence & Zdroje pravidel (CC-BY-4.0 attribution) */}
+        <section className="space-y-2.5 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900">
+          <div className="flex items-center gap-2 text-sm font-bold">
+            <Scale className="h-4 w-4 text-amber-600" />
+            <h2>Licence &amp; Zdroje pravidel</h2>
+          </div>
+          <p className="text-xs leading-relaxed text-stone-600 dark:text-stone-400">
+            This work includes material taken from the System Reference Document
+            5.1 (&ldquo;SRD 5.1&rdquo;) by Wizards of the Coast LLC and
+            available at{' '}
+            <a
+              href="https://dnd.wizards.com/resources/systems-reference-document"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-amber-700 underline hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+            >
+              dnd.wizards.com/resources/systems-reference-document
+            </a>
+            . The SRD 5.1 is licensed under the Creative Commons Attribution 4.0
+            International License available at{' '}
+            <a
+              href="https://creativecommons.org/licenses/by/4.0/legalcode"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-amber-700 underline hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+            >
+              creativecommons.org/licenses/by/4.0/legalcode
+            </a>
+            .
+          </p>
+          <p className="text-xs text-stone-500 dark:text-stone-400">
+            Strukturovaná SRD 5.1 data vycházejí z otevřeného projektu{' '}
+            <a
+              href="https://github.com/5e-bits/5e-database"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-amber-700 underline hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+            >
+              5e-bits / 5e-database
+            </a>{' '}
+            (MIT License).
+          </p>
         </section>
       </div>
 
