@@ -1,13 +1,17 @@
 import type {
-  AbilityAttackSpec,
   AbilityData,
-  AbilitySaveSpec,
   AbilityScoreKey,
   ActionSlot,
   AttackAbility,
+  AttackKind,
   Card,
   CardType,
+  CombatAttackBlock,
+  CombatEffect,
+  CombatSaveBlock,
+  ConditionName,
   CreatureData,
+  DamageOrHealTrigger,
   ItemData,
   LocationData,
   NoteData,
@@ -16,7 +20,6 @@ import type {
   RuleData,
   SpellData,
   StatBlockData,
-  WeaponProfile,
 } from '../../types/models';
 import { formatSigned, getAbilityModifier } from '../../services/dndMath';
 
@@ -120,12 +123,20 @@ export const CARD_TYPE_META: Record<CardType, CardTypeMeta> = {
   },
 };
 
-export const ACTION_SLOTS: Array<{ value: ActionSlot; label: string; sectionTitle: string }> = [
+export const ACTION_SLOTS: Array<{
+  value: ActionSlot;
+  label: string;
+  sectionTitle: string;
+}> = [
   { value: 'trait', label: 'Trait / Pasivní schopnost', sectionTitle: 'Traits' },
   { value: 'action', label: 'Action', sectionTitle: 'Actions' },
   { value: 'bonus-action', label: 'Bonus Action', sectionTitle: 'Bonus Actions' },
   { value: 'reaction', label: 'Reaction', sectionTitle: 'Reactions' },
-  { value: 'legendary', label: 'Legendary Action', sectionTitle: 'Legendary Actions' },
+  {
+    value: 'legendary',
+    label: 'Legendary Action',
+    sectionTitle: 'Legendary Actions',
+  },
 ];
 
 export const ABILITY_SCORES: Array<{ value: AbilityScoreKey; label: string }> = [
@@ -137,7 +148,10 @@ export const ABILITY_SCORES: Array<{ value: AbilityScoreKey; label: string }> = 
   { value: 'cha', label: 'CHA' },
 ];
 
-export const ATTACK_ABILITY_OPTIONS: Array<{ value: AttackAbility; label: string }> = [
+export const ATTACK_ABILITY_OPTIONS: Array<{
+  value: AttackAbility;
+  label: string;
+}> = [
   { value: 'str', label: 'STR' },
   { value: 'dex', label: 'DEX' },
   { value: 'finesse', label: 'Finesse (vyšší ze STR / DEX)' },
@@ -146,6 +160,58 @@ export const ATTACK_ABILITY_OPTIONS: Array<{ value: AttackAbility; label: string
   { value: 'int', label: 'INT' },
   { value: 'wis', label: 'WIS' },
   { value: 'cha', label: 'CHA' },
+];
+
+export const ATTACK_KINDS: Array<{ value: AttackKind; label: string }> = [
+  { value: 'melee-weapon', label: 'Melee Weapon' },
+  { value: 'ranged-weapon', label: 'Ranged Weapon' },
+  { value: 'melee-spell', label: 'Melee Spell' },
+  { value: 'ranged-spell', label: 'Ranged Spell' },
+];
+
+export const DAMAGE_AND_HEAL_TYPES = [
+  'slashing',
+  'piercing',
+  'bludgeoning',
+  'fire',
+  'cold',
+  'lightning',
+  'acid',
+  'poison',
+  'necrotic',
+  'radiant',
+  'force',
+  'psychic',
+  'thunder',
+  'healing',
+];
+
+export const DAMAGE_TRIGGERS: Array<{
+  value: DamageOrHealTrigger;
+  label: string;
+}> = [
+  { value: 'on-hit', label: 'Při zásahu (on hit)' },
+  { value: 'on-failed-save', label: 'Při neúspěšném savu' },
+  { value: 'always', label: 'Vždy / automaticky' },
+  { value: 'versatile-2h', label: 'Obouručně (Versatile 2H)' },
+];
+
+export const DND_CONDITIONS: ConditionName[] = [
+  'Blinded',
+  'Charmed',
+  'Deafened',
+  'Exhaustion',
+  'Frightened',
+  'Grappled',
+  'Incapacitated',
+  'Invisible',
+  'Paralyzed',
+  'Petrified',
+  'Poisoned',
+  'Prone',
+  'Restrained',
+  'Stunned',
+  'Unconscious',
 ];
 
 export const RULE_CATEGORIES: Array<{
@@ -189,32 +255,6 @@ export const ITEM_RARITIES = [
   'Legendary',
   'Artifact',
   'Varies',
-];
-
-export const ATTACK_KINDS: Array<{
-  value: AbilityAttackSpec['kind'];
-  label: string;
-}> = [
-  { value: 'melee-weapon', label: 'Melee Weapon Attack' },
-  { value: 'ranged-weapon', label: 'Ranged Weapon Attack' },
-  { value: 'melee-spell', label: 'Melee Spell Attack' },
-  { value: 'ranged-spell', label: 'Ranged Spell Attack' },
-];
-
-export const DAMAGE_TYPES = [
-  'bludgeoning',
-  'piercing',
-  'slashing',
-  'acid',
-  'cold',
-  'fire',
-  'force',
-  'lightning',
-  'necrotic',
-  'poison',
-  'psychic',
-  'radiant',
-  'thunder',
 ];
 
 export function formatAbilityModifier(score: number): string {
@@ -279,39 +319,42 @@ export function createDefaultRoleplay(): RoleplaySection {
   };
 }
 
-export function createDefaultWeaponProfile(): WeaponProfile {
+export function createEmptyCombatEffect(): CombatEffect {
   return {
-    attackKind: 'melee-weapon',
-    ability: 'str',
-    damageDice: '1d8',
-    damageType: 'slashing',
-    reachOrRange: '5 ft.',
-    magicBonus: 0,
-    extraDamage: '',
-    addAbilityModToDamage: true,
+    reachOrRange: '',
+    areaOfEffect: '',
+    damageOrHeal: [],
+    conditions: [],
   };
 }
 
-export function createDefaultAbilityAttack(): AbilityAttackSpec {
+export function createDefaultAttackBlock(
+  preset: 'weapon' | 'spell' = 'weapon',
+): CombatAttackBlock {
+  if (preset === 'spell') {
+    return {
+      kind: 'ranged-spell',
+      mode: 'auto',
+      ability: 'spellcasting',
+      magicBonus: 0,
+    };
+  }
   return {
     kind: 'melee-weapon',
+    mode: 'auto',
     ability: 'str',
-    reachOrRange: '5 ft.',
-    damageDice: '2d6',
-    damageType: 'slashing',
-    bonus: 0,
-    extraDamage: '',
-    addAbilityModToDamage: true,
+    magicBonus: 0,
   };
 }
 
-export function createDefaultAbilitySave(): AbilitySaveSpec {
+export function createDefaultSaveBlock(
+  preset: 'spell' | 'ability' = 'ability',
+): CombatSaveBlock {
   return {
-    dcAbility: 'con',
     targetSave: 'dex',
-    damageDice: '4d6',
-    damageType: 'fire',
-    halfOnSuccess: true,
+    onSuccess: 'half',
+    dcMode: 'auto',
+    dcAbility: preset === 'spell' ? 'spellcasting' : 'con',
   };
 }
 
@@ -373,8 +416,7 @@ export function createDefaultCardData(type: CardType): Card['data'] {
       return {
         slot: 'action',
         usage: '',
-        mechanic: 'attack',
-        attack: createDefaultAbilityAttack(),
+        effect: createEmptyCombatEffect(),
       };
     case 'item':
       return {
@@ -396,6 +438,7 @@ export function createDefaultCardData(type: CardType): Card['data'] {
         concentration: false,
         ritual: false,
         classes: [],
+        effect: createEmptyCombatEffect(),
       };
     case 'location':
       return {
@@ -414,6 +457,17 @@ export function createDefaultCardData(type: CardType): Card['data'] {
         category: 'Lore',
       };
   }
+}
+
+function collectCombatEffectText(effect?: CombatEffect): string[] {
+  if (!effect) return [];
+  return [
+    effect.reachOrRange ?? '',
+    effect.areaOfEffect ?? '',
+    effect.save ? `${effect.save.targetSave} save` : '',
+    ...effect.damageOrHeal.map((d) => `${d.dice} ${d.type}`),
+    ...effect.conditions,
+  ];
 }
 
 export function buildCardPlainText(card: Card): string {
@@ -450,14 +504,8 @@ export function buildCardPlainText(card: Card): string {
       break;
     }
     case 'ability': {
-      const d = card.data;
-      chunks.push(d.slot, d.usage ?? '');
-      if (d.attack) {
-        chunks.push(d.attack.damageDice, d.attack.damageType, d.attack.ability);
-      }
-      if (d.save) {
-        chunks.push(d.save.targetSave, d.save.damageDice ?? '', d.save.damageType ?? '');
-      }
+      chunks.push(card.data.slot, card.data.usage ?? '');
+      chunks.push(...collectCombatEffectText(card.data.effect));
       break;
     }
     case 'spell': {
@@ -470,6 +518,7 @@ export function buildCardPlainText(card: Card): string {
         d.duration,
         ...(d.classes ?? []),
         d.higherLevels ?? '',
+        ...collectCombatEffectText(d.effect),
       );
       break;
     }
@@ -485,8 +534,7 @@ export function buildCardPlainText(card: Card): string {
         d.rarity ?? '',
         d.cost ?? '',
         d.properties ?? '',
-        d.weapon?.damageDice ?? '',
-        d.weapon?.damageType ?? '',
+        ...collectCombatEffectText(d.effect),
       );
       break;
     }

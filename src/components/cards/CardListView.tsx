@@ -52,24 +52,37 @@ function getCardSubtitle(card: Card): string {
         card.data.slot;
       const parts = [slotLabel];
       if (card.data.usage) parts.push(card.data.usage);
-      if (card.data.mechanic === 'attack' && card.data.attack) {
-        parts.push(
-          `${card.data.attack.damageDice} ${card.data.attack.damageType}`,
-        );
-      } else if (card.data.mechanic === 'save' && card.data.save) {
-        parts.push(`${card.data.save.targetSave.toUpperCase()} save`);
+      const eff = card.data.effect;
+      if (eff?.save) parts.push(`${eff.save.targetSave.toUpperCase()} save`);
+      if (eff?.damageOrHeal[0]) {
+        parts.push(`${eff.damageOrHeal[0].dice} ${eff.damageOrHeal[0].type}`);
+      }
+      if (eff?.conditions.length) {
+        parts.push(eff.conditions.join(', '));
       }
       return parts.join(' · ');
     }
-    case 'spell':
-      return `${formatSpellLevel(card.data.level, card.data.school)} · ${card.data.castingTime} · ${card.data.range}`;
+    case 'spell': {
+      const parts = [
+        formatSpellLevel(card.data.level, card.data.school),
+        card.data.castingTime,
+        card.data.range,
+      ];
+      if (card.data.effect?.areaOfEffect) {
+        parts.push(card.data.effect.areaOfEffect);
+      }
+      if (card.data.effect?.conditions.length) {
+        parts.push(card.data.effect.conditions.join(', '));
+      }
+      return parts.join(' · ');
+    }
     case 'location':
       return card.data.region || card.summary || '';
     case 'item': {
       const parts = [card.data.category, card.data.rarity, card.data.cost];
-      if (card.data.weapon) {
+      if (card.data.effect?.damageOrHeal[0]) {
         parts.push(
-          `${card.data.weapon.damageDice} ${card.data.weapon.damageType}`,
+          `${card.data.effect.damageOrHeal[0].dice} ${card.data.effect.damageOrHeal[0].type}`,
         );
       }
       return parts.filter(Boolean).join(' · ');

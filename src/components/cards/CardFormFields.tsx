@@ -3,13 +3,9 @@ import { Copy, Plus, Swords, Trash2 } from 'lucide-react';
 import { db } from '../../db/database';
 import { getEffectiveProficiencyBonus } from '../../services/dndMath';
 import type {
-  AbilityAttackSpec,
   AbilityData,
-  AbilityMechanicKind,
-  AbilitySaveSpec,
   AbilityScoreKey,
   ActionSlot,
-  AttackAbility,
   Card,
   CardType,
   CreatureData,
@@ -20,27 +16,22 @@ import type {
   SpellData,
   StatBlockData,
   StatBlockMode,
-  WeaponProfile,
 } from '../../types/models';
 import {
   ABILITY_SCORES,
   ACTION_SLOTS,
-  ATTACK_ABILITY_OPTIONS,
-  ATTACK_KINDS,
   CREATURE_SIZES,
-  DAMAGE_TYPES,
   ITEM_RARITIES,
   RULE_CATEGORIES,
   SPELL_SCHOOLS,
-  createDefaultAbilityAttack,
-  createDefaultAbilitySave,
   createDefaultRoleplay,
   createDefaultStatBlock,
-  createDefaultWeaponProfile,
+  createEmptyCombatEffect,
   formatAbilityModifier,
   hasRoleplayContent,
 } from './cardMeta';
 import { CardLinkPicker } from './CardLinkPicker';
+import { CombatEffectEditor } from './CombatEffectEditor';
 
 const INPUT_CLASS =
   'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-stone-700 dark:bg-stone-950';
@@ -641,34 +632,6 @@ function AbilityFormFields({
   data: AbilityData;
   onChange: (next: AbilityData) => void;
 }) {
-  const setMechanic = (mechanic: AbilityMechanicKind) => {
-    if (mechanic === 'attack') {
-      onChange({
-        ...data,
-        mechanic: 'attack',
-        attack: data.attack ?? createDefaultAbilityAttack(),
-      });
-    } else if (mechanic === 'save') {
-      onChange({
-        ...data,
-        mechanic: 'save',
-        save: data.save ?? createDefaultAbilitySave(),
-      });
-    } else {
-      onChange({ ...data, mechanic: 'none' });
-    }
-  };
-
-  const updateAttack = (patch: Partial<AbilityAttackSpec>) => {
-    if (!data.attack) return;
-    onChange({ ...data, attack: { ...data.attack, ...patch } });
-  };
-
-  const updateSave = (patch: Partial<AbilitySaveSpec>) => {
-    if (!data.save) return;
-    onChange({ ...data, save: { ...data.save, ...patch } });
-  };
-
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -704,274 +667,17 @@ function AbilityFormFields({
         </div>
       </div>
 
-      {/* Mechanika (automatický přepočet) */}
-      <div className="space-y-4 rounded-2xl border border-stone-200 p-4 dark:border-stone-800">
+      <div className="space-y-3 border-t border-stone-200 pt-4 dark:border-stone-800">
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">
-            Mechanika &amp; Automatický přepočet
+          <div className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            Bojový efekt (volitelné — u pasivek typu Pack Tactics nech vše vypnuté)
           </div>
-          <p className="text-xs text-stone-400">
-            Čísla (To Hit, Damage, Save DC) se automaticky spočítají z atributů a
-            Proficiency Bonusu každé postavy, které tuto kartu připojíš.
-          </p>
         </div>
-
-        <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-stone-100 p-1 dark:bg-stone-800">
-          {(
-            [
-              ['none', 'Jen popis (Trait/Akce)'],
-              ['attack', 'Útok (To Hit + Dmg)'],
-              ['save', 'Save DC (+ Dmg)'],
-            ] as Array<[AbilityMechanicKind, string]>
-          ).map(([m, label]) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMechanic(m)}
-              className={`rounded-lg py-2 text-xs font-semibold transition ${
-                data.mechanic === m
-                  ? 'bg-white text-stone-900 shadow-xs dark:bg-stone-700 dark:text-stone-100'
-                  : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-200'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {data.mechanic === 'attack' && data.attack && (
-          <div className="space-y-3 border-t border-stone-200 pt-3 dark:border-stone-800">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label className={LABEL_CLASS}>Typ útoku</label>
-                <select
-                  value={data.attack.kind}
-                  onChange={(e) =>
-                    updateAttack({
-                      kind: e.target.value as AbilityAttackSpec['kind'],
-                    })
-                  }
-                  className={INPUT_CLASS}
-                >
-                  {ATTACK_KINDS.map((k) => (
-                    <option key={k.value} value={k.value}>
-                      {k.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>Atribut pro přepočet</label>
-                <select
-                  value={data.attack.ability}
-                  onChange={(e) =>
-                    updateAttack({ ability: e.target.value as AttackAbility })
-                  }
-                  className={INPUT_CLASS}
-                >
-                  {ATTACK_ABILITY_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>Reach / Range</label>
-                <input
-                  type="text"
-                  value={data.attack.reachOrRange}
-                  onChange={(e) =>
-                    updateAttack({ reachOrRange: e.target.value })
-                  }
-                  placeholder="5 ft. / 60 ft."
-                  className={INPUT_CLASS}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label className={LABEL_CLASS}>Damage Dice (základ)</label>
-                <input
-                  type="text"
-                  value={data.attack.damageDice}
-                  onChange={(e) => updateAttack({ damageDice: e.target.value })}
-                  placeholder="2d6"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>Damage Type</label>
-                <select
-                  value={data.attack.damageType}
-                  onChange={(e) => updateAttack({ damageType: e.target.value })}
-                  className={INPUT_CLASS}
-                >
-                  {DAMAGE_TYPES.map((dt) => (
-                    <option key={dt} value={dt}>
-                      {dt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>
-                  Extra Damage <span className="font-normal text-stone-400">(volitelné)</span>
-                </label>
-                <input
-                  type="text"
-                  value={data.attack.extraDamage ?? ''}
-                  onChange={(e) => updateAttack({ extraDamage: e.target.value })}
-                  placeholder="+ 1d6 poison"
-                  className={INPUT_CLASS}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label className={LABEL_CLASS}>Bonus (+0 / +1 / +2…)</label>
-                <input
-                  type="number"
-                  value={data.attack.bonus ?? 0}
-                  onChange={(e) =>
-                    updateAttack({ bonus: Number(e.target.value) || 0 })
-                  }
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>
-                  Pevný To Hit override{' '}
-                  <span className="font-normal text-stone-400">(prázdné = auto)</span>
-                </label>
-                <input
-                  type="number"
-                  value={data.attack.fixedToHit ?? ''}
-                  onChange={(e) =>
-                    updateAttack({
-                      fixedToHit:
-                        e.target.value !== '' ? Number(e.target.value) : undefined,
-                    })
-                  }
-                  placeholder="Automaticky (mod + PB)"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div className="flex items-end pb-2">
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
-                  <input
-                    type="checkbox"
-                    checked={data.attack.addAbilityModToDamage !== false}
-                    onChange={(e) =>
-                      updateAttack({ addAbilityModToDamage: e.target.checked })
-                    }
-                    className="h-4 w-4 accent-orange-600"
-                  />
-                  <span>Přičíst modifikátor atributu k damage</span>
-                </label>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {data.mechanic === 'save' && data.save && (
-          <div className="space-y-3 border-t border-stone-200 pt-3 dark:border-stone-800">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label className={LABEL_CLASS}>Atribut pro výpočet DC</label>
-                <select
-                  value={data.save.dcAbility}
-                  onChange={(e) =>
-                    updateSave({ dcAbility: e.target.value as AttackAbility })
-                  }
-                  className={INPUT_CLASS}
-                >
-                  {ATTACK_ABILITY_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>Cíl hází záchranu na</label>
-                <select
-                  value={data.save.targetSave}
-                  onChange={(e) =>
-                    updateSave({ targetSave: e.target.value as AbilityScoreKey })
-                  }
-                  className={INPUT_CLASS}
-                >
-                  {ABILITY_SCORES.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label} Save
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>
-                  Pevné DC override{' '}
-                  <span className="font-normal text-stone-400">(prázdné = auto)</span>
-                </label>
-                <input
-                  type="number"
-                  value={data.save.fixedDc ?? ''}
-                  onChange={(e) =>
-                    updateSave({
-                      fixedDc:
-                        e.target.value !== '' ? Number(e.target.value) : undefined,
-                    })
-                  }
-                  placeholder="Auto (8 + PB + mod)"
-                  className={INPUT_CLASS}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label className={LABEL_CLASS}>Damage Dice (volitelné)</label>
-                <input
-                  type="text"
-                  value={data.save.damageDice ?? ''}
-                  onChange={(e) => updateSave({ damageDice: e.target.value })}
-                  placeholder="6d6"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>Damage Type</label>
-                <select
-                  value={data.save.damageType ?? 'fire'}
-                  onChange={(e) => updateSave({ damageType: e.target.value })}
-                  className={INPUT_CLASS}
-                >
-                  {DAMAGE_TYPES.map((dt) => (
-                    <option key={dt} value={dt}>
-                      {dt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex items-end pb-2">
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(data.save.halfOnSuccess)}
-                    onChange={(e) =>
-                      updateSave({ halfOnSuccess: e.target.checked })
-                    }
-                    className="h-4 w-4 accent-orange-600"
-                  />
-                  <span>Poloviční damage při úspěšném savu</span>
-                </label>
-              </div>
-            </div>
-          </div>
-        )}
+        <CombatEffectEditor
+          preset="ability"
+          effect={data.effect ?? createEmptyCombatEffect()}
+          onChange={(effect) => onChange({ ...data, effect })}
+        />
       </div>
     </div>
   );
@@ -985,24 +691,16 @@ function ItemFormFields({
   onChange: (next: ItemData) => void;
 }) {
   const update = (patch: Partial<ItemData>) => onChange({ ...data, ...patch });
-  const isWeapon = Boolean(data.weapon);
+  const hasEffect = Boolean(data.effect);
 
-  const toggleWeapon = (enabled: boolean) => {
+  const toggleEffect = (enabled: boolean) => {
     if (enabled) {
-      update({
-        weapon: data.weapon ?? createDefaultWeaponProfile(),
-        category: data.category || 'Weapon',
-      });
+      update({ effect: data.effect ?? createEmptyCombatEffect() });
     } else {
       const next = { ...data };
-      delete next.weapon;
+      delete next.effect;
       onChange(next);
     }
-  };
-
-  const updateWeapon = (patch: Partial<WeaponProfile>) => {
-    if (!data.weapon) return;
-    update({ weapon: { ...data.weapon, ...patch } });
   };
 
   return (
@@ -1079,147 +777,40 @@ function ItemFormFields({
         </div>
       </div>
 
-      {/* Volitelná bojová sekce: Zbraň */}
-      <div className="space-y-4 rounded-2xl border border-amber-200/80 bg-amber-50/30 p-4 dark:border-amber-900/50 dark:bg-amber-950/15">
+      {/* Volitelný bojový efekt (zbraň, lektvar, magická hůlka…) */}
+      <div className="space-y-4 rounded-2xl border border-amber-200/80 bg-amber-50/25 p-4 dark:border-amber-900/50 dark:bg-amber-950/15">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Swords className="h-4 w-4 text-amber-700 dark:text-amber-400" />
             <div>
-              <h3 className="text-sm font-bold">Profil zbraně</h3>
+              <h3 className="text-sm font-bold">
+                Bojový efekt (zbraň, lektvar, hůlka…)
+              </h3>
               <p className="text-xs text-stone-500 dark:text-stone-400">
-                Když tento item připojíš k postavě, automaticky jí vygeneruje
-                přepočítaný útok v <strong>Actions</strong>.
+                Když tento item připojíš k postavě, automaticky se zobrazí v
+                jejích <strong>Actions</strong> s přepočítaným útokem, savem,
+                damage nebo léčením.
               </p>
             </div>
           </div>
           <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
             <input
               type="checkbox"
-              checked={isWeapon}
-              onChange={(e) => toggleWeapon(e.target.checked)}
+              checked={hasEffect}
+              onChange={(e) => toggleEffect(e.target.checked)}
               className="h-4 w-4 accent-amber-600"
             />
-            <span>Je zbraň</span>
+            <span>Zapnout</span>
           </label>
         </div>
 
-        {isWeapon && data.weapon && (
-          <div className="space-y-3 border-t border-amber-200/60 pt-3 dark:border-amber-900/40">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label className={LABEL_CLASS}>Typ útoku</label>
-                <select
-                  value={data.weapon.attackKind}
-                  onChange={(e) =>
-                    updateWeapon({
-                      attackKind: e.target.value as WeaponProfile['attackKind'],
-                    })
-                  }
-                  className={INPUT_CLASS}
-                >
-                  <option value="melee-weapon">Melee Weapon</option>
-                  <option value="ranged-weapon">Ranged Weapon</option>
-                </select>
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>Atribut</label>
-                <select
-                  value={data.weapon.ability}
-                  onChange={(e) =>
-                    updateWeapon({
-                      ability: e.target.value as WeaponProfile['ability'],
-                    })
-                  }
-                  className={INPUT_CLASS}
-                >
-                  <option value="str">STR</option>
-                  <option value="dex">DEX</option>
-                  <option value="finesse">Finesse (vyšší ze STR / DEX)</option>
-                </select>
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>Reach / Range</label>
-                <input
-                  type="text"
-                  value={data.weapon.reachOrRange}
-                  onChange={(e) =>
-                    updateWeapon({ reachOrRange: e.target.value })
-                  }
-                  placeholder="5 ft. / 80/320 ft."
-                  className={INPUT_CLASS}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-              <div>
-                <label className={LABEL_CLASS}>Damage Dice</label>
-                <input
-                  type="text"
-                  value={data.weapon.damageDice}
-                  onChange={(e) => updateWeapon({ damageDice: e.target.value })}
-                  placeholder="1d8"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>Damage Type</label>
-                <select
-                  value={data.weapon.damageType}
-                  onChange={(e) => updateWeapon({ damageType: e.target.value })}
-                  className={INPUT_CLASS}
-                >
-                  {DAMAGE_TYPES.map((dt) => (
-                    <option key={dt} value={dt}>
-                      {dt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>Versatile (2H)</label>
-                <input
-                  type="text"
-                  value={data.weapon.versatileDice ?? ''}
-                  onChange={(e) =>
-                    updateWeapon({ versatileDice: e.target.value })
-                  }
-                  placeholder="1d10"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label className={LABEL_CLASS}>Magic Bonus</label>
-                <select
-                  value={data.weapon.magicBonus ?? 0}
-                  onChange={(e) =>
-                    updateWeapon({ magicBonus: Number(e.target.value) })
-                  }
-                  className={INPUT_CLASS}
-                >
-                  <option value={0}>+0 (obyčejná)</option>
-                  <option value={1}>+1</option>
-                  <option value={2}>+2</option>
-                  <option value={3}>+3</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className={LABEL_CLASS}>
-                Extra Damage{' '}
-                <span className="font-normal text-stone-400">
-                  (volitelné, např. + 1d6 fire)
-                </span>
-              </label>
-              <input
-                type="text"
-                value={data.weapon.extraDamage ?? ''}
-                onChange={(e) => updateWeapon({ extraDamage: e.target.value })}
-                placeholder="+ 1d6 fire"
-                className={INPUT_CLASS}
-              />
-            </div>
+        {hasEffect && data.effect && (
+          <div className="border-t border-amber-200/60 pt-4 dark:border-amber-900/40">
+            <CombatEffectEditor
+              preset="item"
+              effect={data.effect}
+              onChange={(effect) => update({ effect })}
+            />
           </div>
         )}
       </div>
@@ -1276,7 +867,7 @@ function SpellFormFields({
             type="text"
             value={data.castingTime}
             onChange={(e) => update({ castingTime: e.target.value })}
-            placeholder="1 action"
+            placeholder="1 action / 1 bonus action / 1 reaction"
             className={INPUT_CLASS}
           />
         </div>
@@ -1287,7 +878,7 @@ function SpellFormFields({
             type="text"
             value={data.range}
             onChange={(e) => update({ range: e.target.value })}
-            placeholder="150 feet"
+            placeholder="150 feet / Touch / Self"
             className={INPUT_CLASS}
           />
         </div>
@@ -1362,6 +953,19 @@ function SpellFormFields({
           onChange={(e) => update({ higherLevels: e.target.value })}
           placeholder="When you cast this spell using a spell slot of 4th level or higher…"
           className={INPUT_CLASS}
+        />
+      </div>
+
+      {/* Společný blok bojového efektu kouzla */}
+      <div className="space-y-3 border-t border-stone-200 pt-4 dark:border-stone-800">
+        <div className="text-xs font-bold uppercase tracking-wider text-purple-800 dark:text-purple-300">
+          Bojový efekt kouzla (AoE, Attack, Save, Damage/Heal, Conditions)
+        </div>
+        <CombatEffectEditor
+          preset="spell"
+          hideReachOrRange
+          effect={data.effect ?? createEmptyCombatEffect()}
+          onChange={(effect) => update({ effect })}
         />
       </div>
     </div>

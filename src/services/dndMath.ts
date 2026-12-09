@@ -1,10 +1,11 @@
 import type {
-  AbilityAttackSpec,
-  AbilitySaveSpec,
   AbilityScoreKey,
   AttackAbility,
+  CombatAttackBlock,
+  CombatEffect,
+  CombatSaveBlock,
+  DamageOrHealEntry,
   StatBlockData,
-  WeaponProfile,
 } from '../types/models';
 
 export function getAbilityModifier(score: number): number {
@@ -48,7 +49,10 @@ export function getProficiencyBonusFromCr(cr: string): number {
 }
 
 export function getEffectiveProficiencyBonus(sb: StatBlockData): number {
-  if (typeof sb.proficiencyBonus === 'number' && !Number.isNaN(sb.proficiencyBonus)) {
+  if (
+    typeof sb.proficiencyBonus === 'number' &&
+    !Number.isNaN(sb.proficiencyBonus)
+  ) {
     return sb.proficiencyBonus;
   }
   return getProficiencyBonusFromCr(sb.cr);
@@ -74,121 +78,6 @@ export function resolveAttackAbility(
   return { mod: getAbilityModifier(sb.abilities[ability]), key: ability };
 }
 
-export interface ComputedAttackDisplay {
-  toHitLabel: string | null;
-  damageLabel: string | null;
-  versatileLabel?: string;
-  usedAbilityLabel?: string;
-}
-
-export function computeWeaponAttack(
-  weapon: WeaponProfile,
-  sb?: StatBlockData,
-): ComputedAttackDisplay {
-  const magic = weapon.magicBonus ?? 0;
-  const addMod = weapon.addAbilityModToDamage !== false;
-
-  if (!sb) {
-    const bonusStr = magic !== 0 ? formatDamageModifier(magic) : '';
-    const extra = weapon.extraDamage ? ` ${weapon.extraDamage}` : '';
-    return {
-      toHitLabel: magic !== 0 ? `${formatSigned(magic)} (magic)` : null,
-      damageLabel: weapon.damageDice
-        ? `${weapon.damageDice}${bonusStr} ${weapon.damageType}${extra}`.trim()
-        : null,
-      versatileLabel: weapon.versatileDice
-        ? `${weapon.versatileDice}${bonusStr} ${weapon.damageType}`
-        : undefined,
-    };
-  }
-
-  const pb = getEffectiveProficiencyBonus(sb);
-  const { mod, key } = resolveAttackAbility(weapon.ability, sb);
-  const toHit = mod + pb + magic;
-  const dmgMod = (addMod ? mod : 0) + magic;
-  const extra = weapon.extraDamage ? ` ${weapon.extraDamage}` : '';
-
-  return {
-    toHitLabel: `${formatSigned(toHit)} to hit`,
-    damageLabel: weapon.damageDice
-      ? `${weapon.damageDice}${formatDamageModifier(dmgMod)} ${weapon.damageType}${extra}`.trim()
-      : null,
-    versatileLabel: weapon.versatileDice
-      ? `${weapon.versatileDice}${formatDamageModifier(dmgMod)} ${weapon.damageType}`
-      : undefined,
-    usedAbilityLabel: key.toUpperCase(),
-  };
-}
-
-export function computeAbilityAttack(
-  attack: AbilityAttackSpec,
-  sb?: StatBlockData,
-): ComputedAttackDisplay {
-  const bonus = attack.bonus ?? 0;
-  const isSpell =
-    attack.kind === 'melee-spell' || attack.kind === 'ranged-spell';
-  const addMod =
-    attack.addAbilityModToDamage !== undefined
-      ? attack.addAbilityModToDamage
-      : !isSpell;
-  const extra = attack.extraDamage ? ` ${attack.extraDamage}` : '';
-
-  if (!sb) {
-    return {
-      toHitLabel:
-        typeof attack.fixedToHit === 'number'
-          ? `${formatSigned(attack.fixedToHit)} to hit`
-          : null,
-      damageLabel: attack.damageDice
-        ? `${attack.damageDice}${bonus ? formatDamageModifier(bonus) : ''} ${attack.damageType}${extra}`.trim()
-        : null,
-    };
-  }
-
-  const pb = getEffectiveProficiencyBonus(sb);
-  const { mod, key } = resolveAttackAbility(attack.ability, sb);
-  const toHit =
-    typeof attack.fixedToHit === 'number'
-      ? attack.fixedToHit
-      : mod + pb + bonus;
-  const dmgMod = (addMod ? mod : 0) + bonus;
-
-  return {
-    toHitLabel: `${formatSigned(toHit)} to hit`,
-    damageLabel: attack.damageDice
-      ? `${attack.damageDice}${formatDamageModifier(dmgMod)} ${attack.damageType}${extra}`.trim()
-      : null,
-    usedAbilityLabel: key.toUpperCase(),
-  };
-}
-
-export function computeAbilitySave(
-  save: AbilitySaveSpec,
-  sb?: StatBlockData,
-): { dcLabel: string; damageLabel: string | null } {
-  let dcValue: number | null = null;
-
-  if (typeof save.fixedDc === 'number') {
-    dcValue = save.fixedDc;
-  } else if (sb) {
-    const pb = getEffectiveProficiencyBonus(sb);
-    const { mod } = resolveAttackAbility(save.dcAbility, sb);
-    dcValue = 8 + pb + mod;
-  }
-
-  const target = save.targetSave.toUpperCase();
-  const dcLabel =
-    dcValue !== null
-      ? `DC ${dcValue} ${target} save`
-      : `DC (8 + PB + ${save.dcAbility.toUpperCase()}) ${target} save`;
-
-  const damageLabel = save.damageDice
-    ? `${save.damageDice} ${save.damageType ?? ''}${save.halfOnSuccess ? ' (half on save)' : ''}`.trim()
-    : null;
-
-  return { dcLabel, damageLabel };
-}
-
 export function computeSpellcastingStats(sb?: StatBlockData): {
   abilityLabel: string;
   dc: number;
@@ -202,4 +91,117 @@ export function computeSpellcastingStats(sb?: StatBlockData): {
     dc: 8 + pb + mod,
     attackBonus: pb + mod,
   };
+}
+
+export function computeAttackBadge(
+  attack: CombatAttackBlock,
+  sb?: StatBlockData,
+): { toHitText: string; usedAbility?: string } {
+  if (attack.mode === 'fixed') {
+    const val = attack.fixedToHit ?? 0;
+    return { toHitText: `${formatSigned(val)} to hit` };
+  }
+
+  const magic = attack.magicBonus ?? 0;
+  if (!sb) {
+    const base =
+      attack.ability === 'finesse'
+        ? 'STR/DEX'
+        : attack.ability === 'spellcasting'
+          ? 'Spell'
+          : attack.ability.toUpperCase();
+    const magicPart = magic !== 0 ? ` ${formatSigned(magic)}` : '';
+    return { toHitText: `${base} + PB${magicPart} to hit` };
+  }
+
+  const pb = getEffectiveProficiencyBonus(sb);
+  const { mod, key } = resolveAttackAbility(attack.ability, sb);
+  return {
+    toHitText: `${formatSigned(mod + pb + magic)} to hit`,
+    usedAbility: key.toUpperCase(),
+  };
+}
+
+export function computeSaveBadge(
+  save: CombatSaveBlock,
+  sb?: StatBlockData,
+): { dcText: string; suffix: string } {
+  const target = save.targetSave.toUpperCase();
+  const suffix = save.onSuccess === 'half' ? 'half dmg' : 'negates';
+
+  if (save.dcMode === 'fixed') {
+    const dc = save.fixedDc ?? 12;
+    return { dcText: `DC ${dc} ${target} save`, suffix };
+  }
+
+  if (!sb) {
+    const src =
+      save.dcAbility === 'spellcasting'
+        ? 'Spell'
+        : save.dcAbility.toUpperCase();
+    return { dcText: `DC (8 + PB + ${src}) ${target} save`, suffix };
+  }
+
+  const pb = getEffectiveProficiencyBonus(sb);
+  const { mod } = resolveAttackAbility(save.dcAbility, sb);
+  return { dcText: `DC ${8 + pb + mod} ${target} save`, suffix };
+}
+
+export function computeDamageOrHealRow(
+  entry: DamageOrHealEntry,
+  effect: CombatEffect,
+  sb?: StatBlockData,
+): { formula: string; isHeal: boolean; triggerLabel?: string } {
+  const isHeal = entry.type === 'healing';
+  const dice = entry.dice.trim();
+
+  let modPart = '';
+  const magic =
+    effect.attack?.mode === 'auto' && !isHeal && entry.trigger !== 'on-failed-save'
+      ? effect.attack.magicBonus ?? 0
+      : 0;
+
+  if (entry.addAbilityMod) {
+    const sourceAbility: AttackAbility =
+      entry.abilityOverride ?? effect.attack?.ability ?? 'spellcasting';
+    if (sb) {
+      const { mod } = resolveAttackAbility(sourceAbility, sb);
+      modPart = formatDamageModifier(mod + magic);
+    } else {
+      const label =
+        sourceAbility === 'finesse'
+          ? 'STR/DEX'
+          : sourceAbility === 'spellcasting'
+            ? 'MOD'
+            : sourceAbility.toUpperCase();
+      const magicPart = magic !== 0 ? formatDamageModifier(magic) : '';
+      modPart = ` + ${label}${magicPart}`;
+    }
+  } else if (magic !== 0) {
+    modPart = formatDamageModifier(magic);
+  }
+
+  const typeLabel = isHeal ? 'HP' : entry.type;
+  const formula = `${dice}${modPart} ${typeLabel}`.trim();
+
+  const triggerLabel =
+    entry.trigger === 'on-failed-save'
+      ? 'failed save'
+      : entry.trigger === 'versatile-2h'
+        ? '2H'
+        : undefined;
+
+  return { formula, isHeal, triggerLabel };
+}
+
+export function hasCombatEffectContent(effect?: CombatEffect): boolean {
+  if (!effect) return false;
+  return Boolean(
+    effect.reachOrRange?.trim() ||
+      effect.areaOfEffect?.trim() ||
+      effect.attack ||
+      effect.save ||
+      effect.damageOrHeal.length > 0 ||
+      effect.conditions.length > 0,
+  );
 }

@@ -18,6 +18,35 @@ export type ActionSlot =
   | 'reaction'
   | 'legendary';
 
+export type AttackKind =
+  | 'melee-weapon'
+  | 'ranged-weapon'
+  | 'melee-spell'
+  | 'ranged-spell';
+
+export type DamageOrHealTrigger =
+  | 'always'
+  | 'on-hit'
+  | 'on-failed-save'
+  | 'versatile-2h';
+
+export type ConditionName =
+  | 'Blinded'
+  | 'Charmed'
+  | 'Deafened'
+  | 'Exhaustion'
+  | 'Frightened'
+  | 'Grappled'
+  | 'Incapacitated'
+  | 'Invisible'
+  | 'Paralyzed'
+  | 'Petrified'
+  | 'Poisoned'
+  | 'Prone'
+  | 'Restrained'
+  | 'Stunned'
+  | 'Unconscious';
+
 /** TipTap / ProseMirror JSON document */
 export type RichTextDoc = Record<string, unknown>;
 
@@ -73,9 +102,51 @@ export interface SessionRuntimeState {
 }
 
 /**
+ * Společný, stavebnicový blok bojové mechaniky sdílený mezi Itemem, Spellem
+ * a Schopností/Akcí. Všechny části jsou volitelné a libovolně kombinovatelné
+ * (např. Attack Roll + Saving Throw + vícero Damage řádků + Conditions).
+ */
+export interface CombatAttackBlock {
+  kind: AttackKind;
+  mode: 'auto' | 'fixed';
+  /** Použito při mode === 'auto' (STR, DEX, Finesse, Spellcasting…) */
+  ability: AttackAbility;
+  /** Použito při mode === 'auto' u magických zbraní (+1/+2/+3) */
+  magicBonus?: number;
+  /** Použito při mode === 'fixed' (pevný To Hit bez přepočtu, např. +7) */
+  fixedToHit?: number;
+}
+
+export interface CombatSaveBlock {
+  targetSave: AbilityScoreKey;
+  onSuccess: 'half' | 'none';
+  dcMode: 'auto' | 'fixed';
+  /** Použito při dcMode === 'auto' (8 + PB + mod) */
+  dcAbility: AttackAbility;
+  /** Použito při dcMode === 'fixed' (např. DC 15) */
+  fixedDc?: number;
+}
+
+export interface DamageOrHealEntry {
+  dice: string;              // Např. "1d8", "8d6", "2d4 + 2"
+  type: string;              // Damage type ("fire", "slashing"…) nebo "healing"
+  addAbilityMod?: boolean;   // Přičíst modifikátor atributu postavy (a magicBonus)
+  abilityOverride?: AttackAbility; // Volitelné: pokud není zapnutý Attack Roll (např. Cure Wounds = spellcasting)
+  trigger?: DamageOrHealTrigger;
+}
+
+export interface CombatEffect {
+  reachOrRange?: string;     // Např. "5 ft.", "80/320 ft.", "120 ft."
+  areaOfEffect?: string;     // Např. "20 ft. sphere", "60 ft. cone", "30 ft. line"
+  attack?: CombatAttackBlock;
+  save?: CombatSaveBlock;
+  damageOrHeal: DamageOrHealEntry[];
+  conditions: ConditionName[];
+}
+
+/**
  * Čisté jádro statistik Postavy / Tvora.
- * Veškeré útoky, akce, reakce, traity a kouzla se skládají z připojených karet
- * (Itemy se zbraní, Schopnosti / Akce, Spelly) a automaticky se přepočítávají.
+ * Útoky, akce, reakce, traity a kouzla se skládají z připojených karet.
  */
 export interface StatBlockData {
   size: string;
@@ -120,53 +191,19 @@ export interface CreatureData {
   spellCardIds?: string[];
 }
 
-export type AbilityMechanicKind = 'none' | 'attack' | 'save';
-
-export interface AbilityAttackSpec {
-  kind: 'melee-weapon' | 'ranged-weapon' | 'melee-spell' | 'ranged-spell';
-  ability: AttackAbility;
-  reachOrRange: string;
-  damageDice: string;
-  damageType: string;
-  bonus?: number;
-  extraDamage?: string;
-  addAbilityModToDamage?: boolean;
-  fixedToHit?: number;
-}
-
-export interface AbilitySaveSpec {
-  dcAbility: AttackAbility;
-  targetSave: AbilityScoreKey;
-  damageDice?: string;
-  damageType?: string;
-  halfOnSuccess?: boolean;
-  fixedDc?: number;
-}
-
 /**
- * Karta Schopnosti / Akce (Claws, Bite, Multiattack, Pack Tactics, Nimble Escape,
- * Parry, Fire Breath, Legendary Resistance…).
+ * Karta Schopnosti / Akce (vrozené útoky a schopnosti tvora: Claws, Bite,
+ * Fire Breath, Frightful Presence, Multiattack, Pack Tactics, Parry…).
  */
 export interface AbilityData {
   slot: ActionSlot;
-  usage?: string;
-  mechanic: AbilityMechanicKind;
-  attack?: AbilityAttackSpec;
-  save?: AbilitySaveSpec;
+  usage?: string;            // "Recharge 5–6", "3/Day", "1/Short Rest"…
+  effect?: CombatEffect;
 }
 
-export interface WeaponProfile {
-  attackKind: 'melee-weapon' | 'ranged-weapon';
-  ability: 'str' | 'dex' | 'finesse';
-  damageDice: string;
-  damageType: string;
-  versatileDice?: string;
-  reachOrRange: string;
-  magicBonus?: number;
-  extraDamage?: string;
-  addAbilityModToDamage?: boolean;
-}
-
+/**
+ * Karta Itemu (fyzický předmět: zbraně, zbroje, lektvary, magické předměty).
+ */
 export interface ItemData {
   category?: string;
   rarity?: string;
@@ -174,9 +211,13 @@ export interface ItemData {
   cost?: string;
   weight?: string;
   properties?: string;
-  weapon?: WeaponProfile;
+  /** Volitelný bojový efekt (zbraň, lektvar, hůlka…) */
+  effect?: CombatEffect;
 }
 
+/**
+ * Karta Spellu (kouzlo s Levelem, Školou, Casting Time, Komponenty a bojovým efektem).
+ */
 export interface SpellData {
   level: number;
   school: string;
@@ -188,6 +229,7 @@ export interface SpellData {
   ritual: boolean;
   classes?: string[];
   higherLevels?: string;
+  effect?: CombatEffect;
 }
 
 export interface LocationData {
@@ -270,7 +312,7 @@ export interface AppSettings {
 }
 
 export interface BackupFile {
-  schemaVersion: 3;
+  schemaVersion: 4;
   exportedAt: string;
   scope: 'full' | 'campaign' | 'rule-pack';
   campaigns: Campaign[];

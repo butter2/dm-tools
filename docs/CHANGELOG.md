@@ -4,6 +4,19 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
 
 ---
 
+## [Milník 2.7] — Jednotný bojový efekt (`CombatEffect`) pro Itemy, Spelly i Schopnosti + Kondice (2026-12-09)
+
+### Změněno & Přidáno
+- **Sjednocená, kombinovatelná bojová mechanika (`CombatEffect` v `src/types/models.ts` a `src/services/dndMath.ts`):**
+  - Nahrazen výlučný přepínač *Útok vs. Save* a oddělený `WeaponProfile` jediným sdíleným stavebnicovým blokem pro **`Item`**, **`Spell`** i **`Schopnost / Akce` (`ability`)**.
+  - Skládá se z 5 nezávislých a kombinovatelných částí: **Dosah & Oblast (`Reach/Range` + `Area / AoE`)**, **Hod na útok (`To Hit` — automatický `mod + PB + magicBonus` nebo pevný `+X`)**, **Záchranný hod (`Saving Throw` — automatické `8 + PB + mod` nebo pevné DC, lze kombinovat s útokem!)**, **Damage & Healing (0..N řádků s triggerem `on-hit` / `on-failed-save` / `always` / `versatile-2h`)** a **15 oficiálních D&D 5e kondic (`Conditions`)**.
+- **Sdílené komponenty (`CombatEffectEditor.tsx`, `CombatEffectView.tsx`):**
+  - Jednotný, srozumitelný editor bojového efektu napojený do `ItemFormFields`, `SpellFormFields` i `AbilityFormFields`.
+  - Jednotný renderer `CombatEffectBadges` s živým přepočtem proti stat blocku postavy (včetně přepočítaných řádků přímo u spellů v sekci *Spellcasting* na kartě postavy) a automatickým proklikem na kartu pravidla u aplikovaných kondic (`Frightened`, `Prone`, `Poisoned`…).
+- **Dokumentace:** Zapsán referenční přehled modelu karet a mechanik do `docs/05-model-karet-a-mechanik.md`.
+
+---
+
 ## [Milník 2.6] — Stavebnicový systém karet & automatický D&D 5e přepočet (2026-12-08)
 
 ### Změněno & Přidáno

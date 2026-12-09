@@ -11,12 +11,10 @@ import {
 } from 'lucide-react';
 import { db } from '../../db/database';
 import {
-  computeAbilityAttack,
-  computeAbilitySave,
   computeSpellcastingStats,
-  computeWeaponAttack,
   formatSigned,
   getEffectiveProficiencyBonus,
+  hasCombatEffectContent,
 } from '../../services/dndMath';
 import type {
   AbilityData,
@@ -31,7 +29,6 @@ import type {
 } from '../../types/models';
 import {
   ACTION_SLOTS,
-  ATTACK_KINDS,
   CARD_TYPE_META,
   RULE_CATEGORIES,
   extractPlainTextFromRichDoc,
@@ -40,6 +37,7 @@ import {
   hasRoleplayContent,
 } from './cardMeta';
 import { CardTypeIcon } from './CardTypeIcon';
+import { CombatEffectBadges } from './CombatEffectView';
 
 interface CardRendererProps {
   card: Card;
@@ -155,7 +153,7 @@ function LinkedCardsGroup({
   );
 }
 
-function WeaponActionRow({
+function ItemActionRow({
   itemCard,
   statBlock,
   onCardLinkClick,
@@ -164,44 +162,19 @@ function WeaponActionRow({
   statBlock?: StatBlockData;
   onCardLinkClick?: (cardId: string) => void;
 }) {
-  const weapon = itemCard.data.weapon;
-  if (!weapon) return null;
-  const computed = computeWeaponAttack(weapon, statBlock);
-  const kindLabel =
-    weapon.attackKind === 'melee-weapon' ? 'Melee Weapon' : 'Ranged Weapon';
-
   return (
-    <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 px-3 py-2 dark:border-amber-900/50 dark:bg-amber-950/20">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div className="space-y-1.5 rounded-xl border border-amber-200/80 bg-amber-50/40 px-3 py-2 dark:border-amber-900/50 dark:bg-amber-950/20">
+      <div className="flex flex-wrap items-center gap-2">
         <Swords className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
         <CardTitleLink card={itemCard} onCardLinkClick={onCardLinkClick} />
-        <span className="text-xs italic text-stone-500 dark:text-stone-400">
-          ({kindLabel}
-          {computed.usedAbilityLabel ? `, ${computed.usedAbilityLabel}` : ''})
-        </span>
-        {computed.toHitLabel && (
-          <span className="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-900 dark:bg-rose-900/50 dark:text-rose-200">
-            {computed.toHitLabel}
-          </span>
-        )}
-        {weapon.reachOrRange && (
-          <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-            {weapon.reachOrRange}
-          </span>
-        )}
-        {computed.damageLabel && (
-          <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">
-            {computed.damageLabel}
-          </span>
-        )}
-        {computed.versatileLabel && (
-          <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300">
-            2H: {computed.versatileLabel}
-          </span>
-        )}
+        <CombatEffectBadges
+          effect={itemCard.data.effect}
+          statBlock={statBlock}
+          onCardLinkClick={onCardLinkClick}
+        />
       </div>
       {itemCard.summary && (
-        <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
+        <p className="text-xs text-stone-600 dark:text-stone-400">
           {itemCard.summary}
         </p>
       )}
@@ -219,18 +192,14 @@ function AbilityRow({
   onCardLinkClick?: (cardId: string) => void;
 }) {
   const { data } = abilityCard;
+  const hasEffect = hasCombatEffectContent(data.effect);
   const description =
     abilityCard.summary || extractPlainTextFromRichDoc(abilityCard.body);
 
-  if (data.mechanic === 'attack' && data.attack) {
-    const computed = computeAbilityAttack(data.attack, statBlock);
-    const kindLabel =
-      ATTACK_KINDS.find((k) => k.value === data.attack?.kind)?.label ??
-      data.attack.kind;
-
+  if (hasEffect) {
     return (
-      <div className="rounded-xl border border-rose-200/70 bg-rose-50/40 px-3 py-2 dark:border-rose-900/50 dark:bg-rose-950/20">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="space-y-1.5 rounded-xl border border-rose-200/70 bg-rose-50/35 px-3 py-2 dark:border-rose-900/50 dark:bg-rose-950/20">
+        <div className="flex flex-wrap items-center gap-2">
           <Zap className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400" />
           <CardTitleLink card={abilityCard} onCardLinkClick={onCardLinkClick} />
           {data.usage && (
@@ -238,58 +207,14 @@ function AbilityRow({
               {data.usage}
             </span>
           )}
-          <span className="text-xs italic text-stone-500 dark:text-stone-400">
-            ({kindLabel}
-            {computed.usedAbilityLabel ? `, ${computed.usedAbilityLabel}` : ''})
-          </span>
-          {computed.toHitLabel && (
-            <span className="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-900 dark:bg-rose-900/50 dark:text-rose-200">
-              {computed.toHitLabel}
-            </span>
-          )}
-          {data.attack.reachOrRange && (
-            <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-              {data.attack.reachOrRange}
-            </span>
-          )}
-          {computed.damageLabel && (
-            <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">
-              {computed.damageLabel}
-            </span>
-          )}
+          <CombatEffectBadges
+            effect={data.effect}
+            statBlock={statBlock}
+            onCardLinkClick={onCardLinkClick}
+          />
         </div>
         {description && (
-          <p className="mt-1 whitespace-pre-wrap text-xs text-stone-700 dark:text-stone-300">
-            {description}
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  if (data.mechanic === 'save' && data.save) {
-    const computed = computeAbilitySave(data.save, statBlock);
-    return (
-      <div className="rounded-xl border border-orange-200/80 bg-orange-50/40 px-3 py-2 dark:border-orange-900/50 dark:bg-orange-950/20">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Zap className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400" />
-          <CardTitleLink card={abilityCard} onCardLinkClick={onCardLinkClick} />
-          {data.usage && (
-            <span className="rounded bg-stone-200/80 px-1.5 py-0.5 text-[11px] font-semibold text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-              {data.usage}
-            </span>
-          )}
-          <span className="rounded-md bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-900 dark:bg-orange-900/50 dark:text-orange-200">
-            {computed.dcLabel}
-          </span>
-          {computed.damageLabel && (
-            <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">
-              {computed.damageLabel}
-            </span>
-          )}
-        </div>
-        {description && (
-          <p className="mt-1 whitespace-pre-wrap text-xs text-stone-700 dark:text-stone-300">
+          <p className="whitespace-pre-wrap text-xs text-stone-700 dark:text-stone-300">
             {description}
           </p>
         )}
@@ -502,8 +427,12 @@ function CreatureBlock({
 
   const showRoleplay = hasRoleplayContent(data.roleplay);
   const statBlock = resolved?.statBlock;
-  const weaponItems = (resolved?.items ?? []).filter((i) => Boolean(i.data.weapon));
-  const gearItems = (resolved?.items ?? []).filter((i) => !i.data.weapon);
+  const combatItems = (resolved?.items ?? []).filter((i) =>
+    hasCombatEffectContent(i.data.effect),
+  );
+  const gearItems = (resolved?.items ?? []).filter(
+    (i) => !hasCombatEffectContent(i.data.effect),
+  );
   const abilities = resolved?.abilities ?? [];
   const spells = resolved?.spells ?? [];
   const spellcastingStats = computeSpellcastingStats(statBlock);
@@ -582,11 +511,12 @@ function CreatureBlock({
         />
       )}
 
-      {/* 2. Základní statistiky (inline nebo ze šablony) */}
+      {/* 2. Základní statistiky */}
       {statBlock && (
         <div
           className={
-            showRoleplay || (data.locationCardIds && data.locationCardIds.length > 0)
+            showRoleplay ||
+            (data.locationCardIds && data.locationCardIds.length > 0)
               ? 'border-t border-stone-200 pt-5 dark:border-stone-800'
               : ''
           }
@@ -603,7 +533,7 @@ function CreatureBlock({
         </div>
       )}
 
-      {/* 3. Automaticky složené & přepočítané bojové sekce z karet */}
+      {/* 3. Automaticky složené & přepočítané sekce z karet */}
       {traits.length > 0 && (
         <section className="space-y-2">
           <h3 className="border-b border-rose-800/30 pb-1 text-sm font-bold uppercase tracking-wider text-rose-900 dark:border-rose-400/30 dark:text-rose-300">
@@ -622,14 +552,14 @@ function CreatureBlock({
         </section>
       )}
 
-      {(weaponItems.length > 0 || actions.length > 0) && (
+      {(combatItems.length > 0 || actions.length > 0) && (
         <section className="space-y-2">
           <h3 className="border-b border-rose-800/30 pb-1 text-sm font-bold uppercase tracking-wider text-rose-900 dark:border-rose-400/30 dark:text-rose-300">
             Actions
           </h3>
           <div className="space-y-2">
-            {weaponItems.map((item) => (
-              <WeaponActionRow
+            {combatItems.map((item) => (
+              <ItemActionRow
                 key={item.id}
                 itemCard={item}
                 statBlock={statBlock}
@@ -702,7 +632,7 @@ function CreatureBlock({
         </section>
       )}
 
-      {/* 4. Spelly (s vypočítaným Spell Save DC & Attack Bonus) */}
+      {/* 4. Spelly (s vypočítaným DC, Attack, Damage, AoE & Conditions přímo na řádku!) */}
       {spells.length > 0 && (
         <section className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-purple-800/30 pb-1 dark:border-purple-400/30">
@@ -723,36 +653,48 @@ function CreatureBlock({
             )}
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {spells.map((spell) => (
               <div
                 key={spell.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-200/70 bg-purple-50/35 px-3 py-2 dark:border-purple-900/40 dark:bg-purple-950/20"
+                className="space-y-1.5 rounded-xl border border-purple-200/70 bg-purple-50/35 px-3 py-2 dark:border-purple-900/40 dark:bg-purple-950/20"
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[11px] font-bold text-purple-900 dark:bg-purple-900/50 dark:text-purple-200">
-                    {spell.data.level === 0 ? 'Cantrip' : `Lvl ${spell.data.level}`}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[11px] font-bold text-purple-900 dark:bg-purple-900/50 dark:text-purple-200">
+                      {spell.data.level === 0
+                        ? 'Cantrip'
+                        : `Lvl ${spell.data.level}`}
+                    </span>
+                    <CardTitleLink
+                      card={spell}
+                      onCardLinkClick={onCardLinkClick}
+                    />
+                    {spell.data.concentration && (
+                      <span className="rounded bg-stone-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                        Conc.
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xs text-stone-500 dark:text-stone-400">
+                    {spell.data.castingTime} · {spell.data.range}
                   </span>
-                  <CardTitleLink
-                    card={spell}
+                </div>
+
+                {hasCombatEffectContent(spell.data.effect) && (
+                  <CombatEffectBadges
+                    effect={spell.data.effect}
+                    statBlock={statBlock}
                     onCardLinkClick={onCardLinkClick}
                   />
-                  {spell.data.concentration && (
-                    <span className="rounded bg-stone-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-                      Conc.
-                    </span>
-                  )}
-                </div>
-                <span className="text-xs text-stone-500 dark:text-stone-400">
-                  {spell.data.castingTime} · {spell.data.range}
-                </span>
+                )}
               </div>
             ))}
           </div>
         </section>
       )}
 
-      {/* 5. Ostatní nezbraňové itemy / vybavení */}
+      {/* 5. Ostatní nezbraňové / nebojové itemy */}
       {gearItems.length > 0 && (
         <section className="space-y-2 border-t border-stone-200 pt-4 dark:border-stone-800">
           <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
@@ -773,7 +715,13 @@ function CreatureBlock({
   );
 }
 
-function AbilityStandaloneBlock({ data }: { data: AbilityData }) {
+function AbilityStandaloneBlock({
+  data,
+  onCardLinkClick,
+}: {
+  data: AbilityData;
+  onCardLinkClick?: (cardId: string) => void;
+}) {
   const slotInfo = ACTION_SLOTS.find((s) => s.value === data.slot);
 
   return (
@@ -789,52 +737,28 @@ function AbilityStandaloneBlock({ data }: { data: AbilityData }) {
         )}
       </div>
 
-      {data.mechanic === 'attack' && data.attack && (
-        <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-3.5 dark:border-rose-900/50 dark:bg-rose-950/20">
-          <div className="text-xs font-bold uppercase tracking-wider text-rose-900 dark:text-rose-300">
-            Přepočítávaný útok
+      {hasCombatEffectContent(data.effect) && (
+        <div className="rounded-xl border border-orange-200/80 bg-orange-50/35 p-3.5 dark:border-orange-900/50 dark:bg-orange-950/20">
+          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-orange-900 dark:text-orange-300">
+            Bojový efekt (přepočítá se na postavě)
           </div>
-          <div className="mt-1.5 flex flex-wrap gap-2 text-xs">
-            <span className="rounded bg-white px-2 py-1 font-semibold dark:bg-stone-900">
-              {ATTACK_KINDS.find((k) => k.value === data.attack?.kind)?.label}
-            </span>
-            <span className="rounded bg-white px-2 py-1 font-semibold dark:bg-stone-900">
-              Atribut: {data.attack.ability.toUpperCase()}
-            </span>
-            <span className="rounded bg-white px-2 py-1 font-semibold dark:bg-stone-900">
-              Dosah: {data.attack.reachOrRange}
-            </span>
-            <span className="rounded bg-amber-100 px-2 py-1 font-bold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-              {data.attack.damageDice} {data.attack.damageType}
-              {data.attack.extraDamage ? ` ${data.attack.extraDamage}` : ''}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {data.mechanic === 'save' && data.save && (
-        <div className="rounded-xl border border-orange-200/80 bg-orange-50/40 p-3.5 dark:border-orange-900/50 dark:bg-orange-950/20">
-          <div className="text-xs font-bold uppercase tracking-wider text-orange-900 dark:text-orange-300">
-            Přepočítávaný Saving Throw
-          </div>
-          <div className="mt-1.5 flex flex-wrap gap-2 text-xs">
-            <span className="rounded bg-white px-2 py-1 font-semibold dark:bg-stone-900">
-              {computeAbilitySave(data.save).dcLabel}
-            </span>
-            {data.save.damageDice && (
-              <span className="rounded bg-amber-100 px-2 py-1 font-bold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-                {data.save.damageDice} {data.save.damageType}
-                {data.save.halfOnSuccess ? ' (half on save)' : ''}
-              </span>
-            )}
-          </div>
+          <CombatEffectBadges
+            effect={data.effect}
+            onCardLinkClick={onCardLinkClick}
+          />
         </div>
       )}
     </div>
   );
 }
 
-function SpellBlock({ data }: { data: SpellData }) {
+function SpellBlock({
+  data,
+  onCardLinkClick,
+}: {
+  data: SpellData;
+  onCardLinkClick?: (cardId: string) => void;
+}) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -871,6 +795,19 @@ function SpellBlock({ data }: { data: SpellData }) {
           <span>{data.duration}</span>
         </div>
       </div>
+
+      {hasCombatEffectContent(data.effect) && (
+        <div className="rounded-xl border border-purple-200/70 bg-purple-50/25 p-3.5 dark:border-purple-900/50 dark:bg-purple-950/15">
+          <div className="mb-2 text-xs font-bold uppercase tracking-wider text-purple-900 dark:text-purple-300">
+            Mechanika &amp; Efekty
+          </div>
+          <CombatEffectBadges
+            effect={data.effect}
+            extraRange={data.range}
+            onCardLinkClick={onCardLinkClick}
+          />
+        </div>
+      )}
 
       {data.classes && data.classes.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -962,11 +899,13 @@ function LocationBlock({
   );
 }
 
-function ItemBlock({ data }: { data: ItemData }) {
-  const weaponComputed = data.weapon
-    ? computeWeaponAttack(data.weapon)
-    : undefined;
-
+function ItemBlock({
+  data,
+  onCardLinkClick,
+}: {
+  data: ItemData;
+  onCardLinkClick?: (cardId: string) => void;
+}) {
   return (
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -987,40 +926,16 @@ function ItemBlock({ data }: { data: ItemData }) {
         )}
       </div>
 
-      {data.weapon && weaponComputed && (
-        <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3.5 dark:border-amber-900/50 dark:bg-amber-950/20">
-          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
+      {hasCombatEffectContent(data.effect) && (
+        <div className="rounded-xl border border-amber-200/80 bg-amber-50/45 p-3.5 dark:border-amber-900/50 dark:bg-amber-950/20">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
             <Swords className="h-3.5 w-3.5" />
-            Profil zbraně (automatický přepočet na postavě)
+            Bojový efekt (přepočítá se na postavě)
           </div>
-          <div className="mt-2 flex flex-wrap gap-2 text-xs">
-            <span className="rounded bg-white px-2 py-1 font-semibold dark:bg-stone-900">
-              {data.weapon.attackKind === 'melee-weapon'
-                ? 'Melee Weapon'
-                : 'Ranged Weapon'}
-            </span>
-            <span className="rounded bg-white px-2 py-1 font-semibold dark:bg-stone-900">
-              Atribut: {data.weapon.ability.toUpperCase()}
-            </span>
-            <span className="rounded bg-white px-2 py-1 font-semibold dark:bg-stone-900">
-              {data.weapon.reachOrRange}
-            </span>
-            {weaponComputed.damageLabel && (
-              <span className="rounded bg-amber-100 px-2 py-1 font-bold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-                {weaponComputed.damageLabel}
-              </span>
-            )}
-            {weaponComputed.versatileLabel && (
-              <span className="rounded bg-stone-100 px-2 py-1 text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-                2H: {weaponComputed.versatileLabel}
-              </span>
-            )}
-            {weaponComputed.toHitLabel && (
-              <span className="rounded bg-rose-100 px-2 py-1 font-bold text-rose-900 dark:bg-rose-900/40 dark:text-rose-200">
-                {weaponComputed.toHitLabel}
-              </span>
-            )}
-          </div>
+          <CombatEffectBadges
+            effect={data.effect}
+            onCardLinkClick={onCardLinkClick}
+          />
         </div>
       )}
 
@@ -1214,12 +1129,21 @@ export function CardRenderer({
       {card.type === 'creature' && (
         <CreatureBlock data={card.data} onCardLinkClick={onCardLinkClick} />
       )}
-      {card.type === 'ability' && <AbilityStandaloneBlock data={card.data} />}
-      {card.type === 'spell' && <SpellBlock data={card.data} />}
+      {card.type === 'ability' && (
+        <AbilityStandaloneBlock
+          data={card.data}
+          onCardLinkClick={onCardLinkClick}
+        />
+      )}
+      {card.type === 'spell' && (
+        <SpellBlock data={card.data} onCardLinkClick={onCardLinkClick} />
+      )}
       {card.type === 'location' && (
         <LocationBlock data={card.data} onCardLinkClick={onCardLinkClick} />
       )}
-      {card.type === 'item' && <ItemBlock data={card.data} />}
+      {card.type === 'item' && (
+        <ItemBlock data={card.data} onCardLinkClick={onCardLinkClick} />
+      )}
       {card.type === 'rule' && <RuleBlock data={card.data} />}
       {card.type === 'note' && card.data.category && (
         <div className="inline-flex rounded-lg bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-200">
