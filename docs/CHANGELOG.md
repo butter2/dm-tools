@@ -4,6 +4,20 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
 
 ---
 
+## [Milník 5.1] — Nativní TipTap tabulky & plný Markdown převodník pro SRD (2026-12-09)
+
+### Přidáno & Opraveno
+- **Nativní TipTap tabulky (`@tiptap/extension-table`, `RichTextEditor.tsx`, `RichTextViewer.tsx`, `index.css`):**
+  - Přidán `TableKit` (vč. podpory `H4` nadpisů) do editoru i čtecího vieweru.
+  - V editoru scénářů i karet přibylo tlačítko **Vložit tabulku** a kontextová lišta pro úpravu řádků/sloupců (`+ Řádek`, `− Řádek`, `+ Sloupec`, `− Sloupec`, `Smazat tabulku`).
+  - Doplněno responzivní stylování tabulek (`.dm-prose .tableWrapper`) pro světlý i tmavý režim a správná extrakce `plainText` z buněk tabulek v `cardMeta.ts`.
+- **Plný Markdown → TipTap převodník (`scripts/build-rule-packs.ts`):**
+  - Převedeno **68 GFM tabulek** napříč SRD pravidly (*Ability Scores and Modifiers*, *Objects*…), kouzly (*Teleport*, *Confusion*…) i magickými předměty (*Potion of Healing*, *Deck of Many Things*…) do nativních TipTap `table` uzlů.
+  - Přidán parser inline formátování (`***bold italic***`, `**bold**`, `*italic*`, `` `code` ``), nadpisů `H1–H4`, číslovaných seznamů a citací (`>`).
+  - Opraveno generování `summary` u karet pravidel, aby přeskočilo řádky tabulek (`|...|`) a Markdown značky.
+
+---
+
 ## [Milník 5] — SRD 2014 konvertor & bezpečný reimport, plný DM Screen & `Ctrl+K` se snippety (2026-12-09)
 
 ### Přidáno

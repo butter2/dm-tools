@@ -382,9 +382,12 @@ export function extractPlainTextFromRichDoc(doc: RichTextDoc | undefined): strin
         rec.type === 'paragraph' ||
         rec.type === 'heading' ||
         rec.type === 'listItem' ||
-        rec.type === 'taskItem'
+        rec.type === 'taskItem' ||
+        rec.type === 'tableRow'
       ) {
         parts.push('\n');
+      } else if (rec.type === 'tableCell' || rec.type === 'tableHeader') {
+        parts.push(' ');
       }
     }
   };

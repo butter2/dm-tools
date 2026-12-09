@@ -52,60 +52,291 @@ function slugify(str: string): string {
 }
 
 /**
- * Převod jednoduchého SRD Markdownu (nadpisy, odrážky, odstavce) na TipTap RichTextDoc.
+ * Parsuje inline Markdown (***bold italic***, **bold**, *italic*, `code`)
+ * do pole TipTap inline uzlů.
+ */
+function parseInlineMarkdown(text: string): Array<Record<string, unknown>> {
+  const nodes: Array<Record<string, unknown>> = [];
+  const tokenRegex = /(\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = tokenRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push({ type: 'text', text: text.slice(lastIndex, match.index) });
+    }
+    const token = match[0];
+    if (token.startsWith('***') && token.endsWith('***')) {
+      nodes.push({
+        type: 'text',
+        text: token.slice(3, -3),
+        marks: [{ type: 'bold' }, { type: 'italic' }],
+      });
+    } else if (token.startsWith('**') && token.endsWith('**')) {
+      nodes.push({
+        type: 'text',
+        text: token.slice(2, -2),
+        marks: [{ type: 'bold' }],
+      });
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      nodes.push({
+        type: 'text',
+        text: token.slice(1, -1),
+        marks: [{ type: 'italic' }],
+      });
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      nodes.push({
+        type: 'text',
+        text: token.slice(1, -1),
+        marks: [{ type: 'code' }],
+      });
+    }
+    lastIndex = match.index + token.length;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push({ type: 'text', text: text.slice(lastIndex) });
+  }
+
+  return nodes.filter(
+    (n) => typeof n.text === 'string' && (n.text as string).length > 0,
+  );
+}
+
+function splitMarkdownTableRow(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return trimmed.split('|').map((cell) => cell.trim());
+}
+
+function isTableSeparatorLine(line: string): boolean {
+  return /^\|?[\s:]*-{2,}[\s:]*(\|[\s:]*-{2,}[\s:]*)+\|?$/.test(line.trim());
+}
+
+function isTableRowLine(line: string): boolean {
+  const t = line.trim();
+  return t.startsWith('|') && t.endsWith('|') && t.length > 2;
+}
+
+/**
+ * Spojí pole řádků z SRD `desc[]` tak, aby sousední řádky Markdown tabulky
+ * zůstaly bez prázdných řádků (oddělené jen `\n`), zatímco běžné odstavce `\n\n`.
+ */
+function joinSrdDescLines(lines: string[]): string {
+  let out = '';
+  for (let i = 0; i < lines.length; i++) {
+    const cur = lines[i];
+    if (i === 0) {
+      out = cur;
+      continue;
+    }
+    const prev = lines[i - 1];
+    const bothTable =
+      (isTableRowLine(prev) || isTableSeparatorLine(prev)) &&
+      (isTableRowLine(cur) || isTableSeparatorLine(cur));
+    out += (bothTable ? '\n' : '\n\n') + cur;
+  }
+  return out;
+}
+
+function stripMarkdownSyntax(text: string): string {
+  return text
+    .replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^#+\s*/gm, '')
+    .replace(/^[-*]\s+/gm, '')
+    .trim();
+}
+
+function extractCleanSummary(raw: string): string | undefined {
+  const paragraphs = raw.replace(/\r\n/g, '\n').split(/\n\n+/);
+  for (const para of paragraphs) {
+    const lines = para
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) continue;
+    // Přeskočíme bloky, které jsou čistě nadpis nebo Markdown tabulka
+    if (lines.every((l) => l.startsWith('#') || isTableRowLine(l) || isTableSeparatorLine(l))) {
+      continue;
+    }
+    const textLines = lines.filter(
+      (l) => !l.startsWith('#') && !isTableRowLine(l) && !isTableSeparatorLine(l),
+    );
+    if (textLines.length === 0) continue;
+    const clean = stripMarkdownSyntax(textLines.join(' ')).replace(/\s+/g, ' ');
+    if (clean.length > 0) {
+      return clean.length > 180 ? `${clean.slice(0, 177)}…` : clean;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Plný převod SRD Markdownu (nadpisy H1–H4, GFM tabulky, odrážky, číslované seznamy,
+ * citace a inline **bold** / *italic* / ***bold italic***) na nativní TipTap RichTextDoc.
  */
 function textToRichDoc(raw: string): RichTextDoc {
   const lines = raw.replace(/\r\n/g, '\n').split('\n');
   const blocks: Array<Record<string, unknown>> = [];
   let bulletItems: Array<Record<string, unknown>> = [];
+  let orderedItems: Array<Record<string, unknown>> = [];
 
-  const flushBullets = () => {
+  const flushLists = () => {
     if (bulletItems.length > 0) {
       blocks.push({ type: 'bulletList', content: bulletItems });
       bulletItems = [];
     }
+    if (orderedItems.length > 0) {
+      blocks.push({ type: 'orderedList', content: orderedItems });
+      orderedItems = [];
+    }
   };
 
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i].trim();
+
     if (!line) {
-      flushBullets();
+      flushLists();
+      i++;
       continue;
     }
 
-    const hMatch = line.match(/^(#{1,3})\s+(.+)$/);
+    // GFM tabulka: hlavičkový řádek + oddělovač |---|---| + datové řádky
+    if (
+      isTableRowLine(line) &&
+      i + 1 < lines.length &&
+      isTableSeparatorLine(lines[i + 1])
+    ) {
+      flushLists();
+      const headerCells = splitMarkdownTableRow(line);
+      const colCount = headerCells.length;
+      const tableRows: Array<Record<string, unknown>> = [];
+
+      tableRows.push({
+        type: 'tableRow',
+        content: headerCells.map((cell) => {
+          const inline = parseInlineMarkdown(cell);
+          return {
+            type: 'tableHeader',
+            content: [
+              {
+                type: 'paragraph',
+                content: inline.length > 0 ? inline : undefined,
+              },
+            ],
+          };
+        }),
+      });
+
+      i += 2; // přeskočíme hlavičku a oddělovač
+      while (i < lines.length && isTableRowLine(lines[i])) {
+        const rowCells = splitMarkdownTableRow(lines[i]);
+        while (rowCells.length < colCount) rowCells.push('');
+        tableRows.push({
+          type: 'tableRow',
+          content: rowCells.slice(0, colCount).map((cell) => {
+            const inline = parseInlineMarkdown(cell);
+            return {
+              type: 'tableCell',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: inline.length > 0 ? inline : undefined,
+                },
+              ],
+            };
+          }),
+        });
+        i++;
+      }
+
+      blocks.push({ type: 'table', content: tableRows });
+      continue;
+    }
+
+    // Nadpis H1–H4 (H5+ mapujeme na H4)
+    const hMatch = line.match(/^(#{1,6})\s+(.+)$/);
     if (hMatch) {
-      flushBullets();
+      flushLists();
+      const level = Math.min(4, hMatch[1].length);
+      const inline = parseInlineMarkdown(hMatch[2].trim());
       blocks.push({
         type: 'heading',
-        attrs: { level: hMatch[1].length },
-        content: [{ type: 'text', text: hMatch[2].trim() }],
+        attrs: { level },
+        content: inline.length > 0 ? inline : [{ type: 'text', text: hMatch[2].trim() }],
       });
+      i++;
       continue;
     }
 
+    // Odrážkový seznam (- nebo *)
     const bMatch = line.match(/^[-*]\s+(.+)$/);
     if (bMatch) {
+      if (orderedItems.length > 0) flushLists();
+      const inline = parseInlineMarkdown(bMatch[1].trim());
       bulletItems.push({
         type: 'listItem',
         content: [
           {
             type: 'paragraph',
-            content: [{ type: 'text', text: bMatch[1].trim() }],
+            content: inline.length > 0 ? inline : [{ type: 'text', text: bMatch[1].trim() }],
           },
         ],
       });
+      i++;
       continue;
     }
 
-    flushBullets();
+    // Číslovaný seznam (1. ...)
+    const oMatch = line.match(/^\d+\.\s+(.+)$/);
+    if (oMatch) {
+      if (bulletItems.length > 0) flushLists();
+      const inline = parseInlineMarkdown(oMatch[1].trim());
+      orderedItems.push({
+        type: 'listItem',
+        content: [
+          {
+            type: 'paragraph',
+            content: inline.length > 0 ? inline : [{ type: 'text', text: oMatch[1].trim() }],
+          },
+        ],
+      });
+      i++;
+      continue;
+    }
+
+    // Citace (> ...)
+    const qMatch = line.match(/^>\s+(.+)$/);
+    if (qMatch) {
+      flushLists();
+      const inline = parseInlineMarkdown(qMatch[1].trim());
+      blocks.push({
+        type: 'blockquote',
+        content: [
+          {
+            type: 'paragraph',
+            content: inline.length > 0 ? inline : [{ type: 'text', text: qMatch[1].trim() }],
+          },
+        ],
+      });
+      i++;
+      continue;
+    }
+
+    // Běžný odstavec s inline formátováním
+    flushLists();
+    const inline = parseInlineMarkdown(line);
     blocks.push({
       type: 'paragraph',
-      content: [{ type: 'text', text: line }],
+      content: inline.length > 0 ? inline : [{ type: 'text', text: line }],
     });
+    i++;
   }
 
-  flushBullets();
+  flushLists();
 
   if (blocks.length === 0) {
     blocks.push({ type: 'paragraph' });
@@ -288,11 +519,7 @@ function buildRuleSections(): Card[] {
 
   return raw.map((sec) => {
     const cleanedDesc = sec.desc.replace(/^##\s+[^\n]+\n+/, '').trim();
-    const firstParagraph =
-      cleanedDesc
-        .split(/\n\n/)[0]
-        ?.replace(/^#+\s*/, '')
-        .slice(0, 180) ?? '';
+    const cleanSummary = extractCleanSummary(cleanedDesc);
     return finalizeCard({
       id: `${PACK_ID}:rule:section-${sec.index}`,
       type: 'rule',
@@ -304,7 +531,7 @@ function buildRuleSections(): Card[] {
       ruleset: '5e-2014',
       rulePackId: PACK_ID,
       isSystem: true,
-      summary: firstParagraph,
+      summary: cleanSummary,
       body: textToRichDoc(cleanedDesc),
       plainText: '',
       createdAt: NOW,
@@ -800,7 +1027,8 @@ function buildItems(): { cards: Card[]; weaponMap: Map<string, WeaponLookupEntry
     const descLines = mi.desc ?? [];
     const headerLine = descLines[0] ?? '';
     const requiresAttunement = /requires attunement/i.test(headerLine);
-    const bodyText = descLines.slice(1).join('\n\n') || descLines.join('\n\n');
+    const bodyText =
+      joinSrdDescLines(descLines.slice(1)) || joinSrdDescLines(descLines);
 
     let effect: CombatEffect | undefined;
     if (POTION_HEAL_MAP[mi.index]) {
@@ -897,7 +1125,7 @@ function buildSpells(): { cards: Card[]; spellIdByIndex: Map<string, string> } {
     const id = `${PACK_ID}:spell:${sp.index}`;
     spellIdByIndex.set(sp.index, id);
 
-    const fullText = sp.desc.join('\n\n');
+    const fullText = joinSrdDescLines(sp.desc);
     const damageOrHeal: DamageOrHealEntry[] = [];
 
     const damageEntries = Array.isArray(sp.damage)

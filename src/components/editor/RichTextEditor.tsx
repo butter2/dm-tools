@@ -4,6 +4,7 @@ import StarterKit from '@tiptap/starter-kit';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import Placeholder from '@tiptap/extension-placeholder';
+import { TableKit } from '@tiptap/extension-table';
 import type { Range } from '@tiptap/core';
 import type { SuggestionKeyDownProps } from '@tiptap/suggestion';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -22,6 +23,7 @@ import {
   Quote,
   Redo2,
   Strikethrough,
+  Table as TableIcon,
   Undo2,
 } from 'lucide-react';
 import { db } from '../../db/database';
@@ -204,10 +206,13 @@ export function RichTextEditor({
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
+        heading: { levels: [1, 2, 3, 4] },
       }),
       TaskList,
       TaskItem.configure({ nested: true }),
+      TableKit.configure({
+        table: { resizable: false },
+      }),
       Placeholder.configure({ placeholder }),
       ReadAloudBlock,
       DmSecretBlock,
@@ -396,6 +401,20 @@ export function RichTextEditor({
           </>
         )}
 
+        <ToolbarButton
+          active={editor.isActive('table')}
+          onClick={() =>
+            editor
+              .chain()
+              .focus()
+              .insertTable({ rows: 3, cols: 2, withHeaderRow: true })
+              .run()
+          }
+          title="Vložit tabulku"
+        >
+          <TableIcon className="h-4 w-4" />
+        </ToolbarButton>
+
         <span className="mx-1 h-5 w-px bg-stone-200 dark:bg-stone-700" />
 
         <ToolbarButton
@@ -423,6 +442,65 @@ export function RichTextEditor({
           </ToolbarButton>
         </div>
       </div>
+
+      {/* Kontextový řádek pro tabulku (zobrazí se, když je kurzor uvnitř tabulky) */}
+      {editor.isActive('table') && (
+        <div className="flex flex-wrap items-center gap-1 border-b border-stone-200 bg-amber-50/50 px-3 py-1 text-xs dark:border-stone-800 dark:bg-amber-950/25">
+          <span className="mr-1 font-semibold text-amber-900 dark:text-amber-300">
+            Tabulka:
+          </span>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              editor.chain().focus().addRowAfter().run();
+            }}
+            className="rounded px-2 py-0.5 font-medium text-stone-700 hover:bg-amber-100 dark:text-stone-200 dark:hover:bg-amber-900/40"
+          >
+            + Řádek
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              editor.chain().focus().deleteRow().run();
+            }}
+            className="rounded px-2 py-0.5 font-medium text-stone-700 hover:bg-amber-100 dark:text-stone-200 dark:hover:bg-amber-900/40"
+          >
+            − Řádek
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              editor.chain().focus().addColumnAfter().run();
+            }}
+            className="rounded px-2 py-0.5 font-medium text-stone-700 hover:bg-amber-100 dark:text-stone-200 dark:hover:bg-amber-900/40"
+          >
+            + Sloupec
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              editor.chain().focus().deleteColumn().run();
+            }}
+            className="rounded px-2 py-0.5 font-medium text-stone-700 hover:bg-amber-100 dark:text-stone-200 dark:hover:bg-amber-900/40"
+          >
+            − Sloupec
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              editor.chain().focus().deleteTable().run();
+            }}
+            className="ml-auto rounded px-2 py-0.5 font-semibold text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+          >
+            Smazat tabulku
+          </button>
+        </div>
+      )}
 
       {/* Samotný obsah editoru */}
       <EditorContent editor={editor} />
