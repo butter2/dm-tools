@@ -59,6 +59,7 @@ export function CardLinkPicker({
       .filter((c) => {
         if (excludeCardId && c.id === excludeCardId) return false;
         if (selectedIds.includes(c.id)) return false;
+        if (c.hiddenInCatalog && !q) return false;
         if (filterFn && !filterFn(c)) return false;
         if (!q) return true;
         return (

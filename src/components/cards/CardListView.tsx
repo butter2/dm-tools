@@ -107,19 +107,28 @@ export function CardListView({
     'all' | 'roleplay' | 'statblock'
   >('all');
   const [selectedRuleset, setSelectedRuleset] = useState<Ruleset | 'all'>('all');
+  const [showHiddenSubcards, setShowHiddenSubcards] = useState(false);
   const [query, setQuery] = useState('');
+
+  const visibleBaseCards = useMemo(
+    () =>
+      showHiddenSubcards ? cards : cards.filter((c) => !c.hiddenInCatalog),
+    [cards, showHiddenSubcards],
+  );
+
+  const hiddenCount = cards.length - visibleBaseCards.length;
 
   const typeCounts = useMemo(() => {
     const counts = new Map<CardType, number>();
-    for (const c of cards) {
+    for (const c of visibleBaseCards) {
       counts.set(c.type, (counts.get(c.type) ?? 0) + 1);
     }
     return counts;
-  }, [cards]);
+  }, [visibleBaseCards]);
 
   const filtered = useMemo(() => {
     const q = normalizeSearchText(query.trim());
-    return cards
+    return visibleBaseCards
       .filter((card) => {
         if (selectedType !== 'all' && card.type !== selectedType) return false;
         if (selectedType === 'creature' && card.type === 'creature') {
@@ -151,7 +160,7 @@ export function CardListView({
       })
       .sort((a, b) => a.title.localeCompare(b.title, 'cs'));
   }, [
-    cards,
+    visibleBaseCards,
     selectedType,
     creatureSubFilter,
     selectedRuleset,
@@ -220,7 +229,7 @@ export function CardListView({
               : 'bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700'
           }`}
         >
-          Vše ({cards.length})
+          Vše ({visibleBaseCards.length})
         </button>
 
         {CARD_TYPES.map((type) => {
@@ -272,6 +281,22 @@ export function CardListView({
           ))}
         </div>
       )}
+
+      {/* Přepínač pro dílčí schopnosti SRD monster (aby nezaplevelovaly katalog) */}
+      {hiddenCount > 0 &&
+        (selectedType === 'ability' || selectedType === 'all') && (
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
+            <input
+              type="checkbox"
+              checked={showHiddenSubcards}
+              onChange={(e) => setShowHiddenSubcards(e.target.checked)}
+              className="h-3.5 w-3.5 accent-amber-600"
+            />
+            <span>
+              Zobrazit i dílčí schopnosti SRD monster ({hiddenCount})
+            </span>
+          </label>
+        )}
 
       {/* Seznam karet */}
       {cards.length === 0 ? (

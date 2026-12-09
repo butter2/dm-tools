@@ -160,6 +160,7 @@ export interface StatBlockData {
   cr: string;
   proficiencyBonus?: number;
   spellcastingAbility?: 'int' | 'wis' | 'cha';
+  spellSlots?: Record<string, number>;
   savingThrows?: string;
   skills?: string;
   vulnerabilities?: string;
@@ -271,6 +272,8 @@ export interface BaseCard {
   rulePackId: string | null;
   sourceCardId?: string;
   isSystem?: boolean;
+  /** Skryje dílčí SRD schopnosti monster z hlavního katalogu a @ našeptávače */
+  hiddenInCatalog?: boolean;
   summary?: string;
   body: RichTextDoc;
   plainText: string;

@@ -654,6 +654,25 @@ function CreatureBlock({
             )}
           </div>
 
+          {statBlock?.spellSlots &&
+            Object.keys(statBlock.spellSlots).length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="font-semibold text-stone-500 dark:text-stone-400">
+                  Spell Slots:
+                </span>
+                {Object.entries(statBlock.spellSlots)
+                  .sort(([a], [b]) => Number(a) - Number(b))
+                  .map(([lvl, count]) => (
+                    <span
+                      key={lvl}
+                      className="rounded-md bg-purple-100/70 px-2 py-0.5 font-semibold text-purple-900 dark:bg-purple-900/35 dark:text-purple-200"
+                    >
+                      Lvl {lvl}: {count}×
+                    </span>
+                  ))}
+              </div>
+            )}
+
           <div className="space-y-2">
             {spells.map((spell) => (
               <div

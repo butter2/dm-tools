@@ -100,11 +100,13 @@ export function RichTextEditor({
     range: Range | null;
   } | null>(null);
 
-  // Načtení všech karet dostupných v tomto kontextu (globální + aktuální kampaň)
+  // Načtení všech karet dostupných v tomto kontextu (globální + aktuální kampaň, bez dílčích monster subkaret)
   const allCards = useLiveQuery(async () => {
     const cards = await db.cards.toArray();
     return cards.filter(
-      (c) => c.scope === 'global' || (campaignId && c.campaignId === campaignId),
+      (c) =>
+        !c.hiddenInCatalog &&
+        (c.scope === 'global' || (campaignId && c.campaignId === campaignId)),
     );
   }, [campaignId]);
 

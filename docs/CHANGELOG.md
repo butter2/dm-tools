@@ -4,6 +4,26 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
 
 ---
 
+## [Milník 5] — SRD 2014 konvertor & bezpečný reimport, plný DM Screen & `Ctrl+K` se snippety (2026-12-09)
+
+### Přidáno
+- **Rozšíření modelu karet (`models.ts`, `CardRenderer.tsx`, `CardListView.tsx`, `CardLinkPicker.tsx`, `RichTextEditor.tsx`):**
+  - Přidán příznak `hiddenInCatalog?: boolean`, který skrývá dílčí SRD schopnosti monster z hlavního seznamu karet a `@` našeptávače (v seznamu karet lze kdykoli zobrazit přepínačem *„Zobrazit i dílčí schopnosti SRD monster“*).
+  - Přidáno pole `spellSlots?: Record<string, number>` na `StatBlockData` se zobrazením slotů v sekci *Spellcasting* (např. *Acolyte*, *Mage*, *Lich*).
+- **SRD 2014 konvertor (`scripts/build-rule-packs.ts`, `npm run build:srd`) → `public/rule-packs/srd-2014.json`:**
+  - Generuje kompletní 5e 2014 SRD balíček pod **pevnými deterministickými ID** (`srd-2014:<type>:<index>`): **334 monster** (s automaticky napojenými SRD zbraněmi při shodě názvu + kostek, napojenými SRD spelly a `spellSlots`), **319 spellů** (vč. AoE, Attack, Save, vícenásobného Damage/Heal a auto-detekovaných kondic), **599 itemů** (237 Equipment + 362 Magic Items vč. profilů zbraní a léčivých lektvarů), **15 kondic** a **33 sekcí pravidel** (s českými aliasy) + **12 kurátorovaných DM Screen taháků** s `quickTable`.
+  - Časté sdílené schopnosti (≥ 3 monstra) se generují jako viditelné katalogové karty, specifické akce monster jako dílčí subkarty (`hiddenInCatalog: true`).
+- **Bezpečný import / reimport SRD & Reset DB (`src/db/rulePackService.ts`, `SettingsPage.tsx`, `AppShell.tsx`):**
+  - Automatický seed SRD 2014 a výchozích 12 pinů DM Screenu při prvním spuštění prázdné aplikace (kešováno i pro offline PWA).
+  - Tlačítko **`Reimportovat / Obnovit SRD 2014`** v Nastavení bezpečně obnoví systémové SRD karty přes `bulkPut` bez zásahu do kampaní, sessions či vlastního homebrew; přidáno i **`Obnovit výchozí DM Screen`** a nouzový **`Resetovat lokální databázi`** s dvojitým potvrzením.
+- **Plný DM Screen (`src/components/dm-screen/DmScreenOverlay.tsx`):**
+  - Nástěnka připnutých dlaždic („Start menu“ oblíbených pravidel) s přímým zobrazením kompaktních tabulek, filtrem, připínáním libovolných karet (`+ Připnout kartu`), přepínačem úprav (pořadí `←/→`, šířka 1/2 sloupce, odepnutí) a kontextovým otevíráním (během session otevře plovoucí kartu na DM stole).
+- **Vylepšené `Ctrl+K` vyhledávání (`src/components/search/CommandSearchModal.tsx`):**
+  - Kontextové řazení (nejdřív karty a sessions aktuální kampaně, pak globální pravidla a kompendium, bez diakritiky přes názvy i CZ/EN aliasy).
+  - Fulltextové vyhledávání v textech všech sessions s **úryvkem kontextu** a tlačítkem **„Náhled“** pro rychlé přečtení starší session bez opuštění aktuálně rozehrané session.
+
+---
+
 ## [Milník 4] — DM stůl: Pravý proužek „Na stole“ & Plovoucí karty (2026-12-09)
 
 ### Přidáno
