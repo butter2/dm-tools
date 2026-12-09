@@ -25,9 +25,13 @@ export function createDefaultFilterState(): CardListFilterState {
   };
 }
 
+export type CampaignFilterValue = 'none' | 'all' | string;
+
 interface CardsViewStore {
-  /** Stav přepínače na globální stránce /cards */
-  globalScopeFilter: 'global' | 'all';
+  /** Zda na globální stránce /cards zobrazit globální karty (SRD + globální homebrew) */
+  includeGlobal: boolean;
+  /** Výběr kampaně na /cards: 'none' (bez kampaňových), 'all' (všechny kampaně), nebo konkrétní campaignId */
+  campaignFilter: CampaignFilterValue;
   /** Poslední aktivní záložka pro každou kampaň (sessions / cards) */
   campaignTabs: Record<string, 'sessions' | 'cards'>;
   /** Uložené filtry, visibleCount a scrollY podle klíče pohledu ('global' nebo 'campaign:<id>') */
@@ -35,7 +39,8 @@ interface CardsViewStore {
   /** Lehká in-memory cache posledních načtených karet podle klíče pohledu (pro nulové bliknutí při kroku Zpět) */
   cachedCards: Record<string, Card[]>;
 
-  setGlobalScopeFilter: (scope: 'global' | 'all') => void;
+  setIncludeGlobal: (include: boolean) => void;
+  setCampaignFilter: (filter: CampaignFilterValue) => void;
   setCampaignTab: (campaignId: string, tab: 'sessions' | 'cards') => void;
   updateView: (viewKey: string, patch: Partial<CardListFilterState>) => void;
   setCachedCards: (viewKey: string, cards: Card[]) => void;
@@ -43,16 +48,45 @@ interface CardsViewStore {
 }
 
 export const useCardsViewStore = create<CardsViewStore>((set) => ({
-  globalScopeFilter: 'global',
+  includeGlobal: true,
+  campaignFilter: 'none',
   campaignTabs: {},
   views: {},
   cachedCards: {},
 
-  setGlobalScopeFilter: (globalScopeFilter) =>
+  setIncludeGlobal: (includeGlobal) =>
     set((state) => {
       const current = state.views.global ?? createDefaultFilterState();
+      // Aby uživatel nikdy neskončil na prázdném výběru (vypnuté globální i bez kampaně)
+      const nextCampaignFilter =
+        !includeGlobal && state.campaignFilter === 'none'
+          ? 'all'
+          : state.campaignFilter;
       return {
-        globalScopeFilter,
+        includeGlobal,
+        campaignFilter: nextCampaignFilter,
+        views: {
+          ...state.views,
+          global: {
+            ...current,
+            visibleCount: DEFAULT_PAGE_SIZE,
+            scrollY: 0,
+          },
+        },
+      };
+    }),
+
+  setCampaignFilter: (campaignFilter) =>
+    set((state) => {
+      const current = state.views.global ?? createDefaultFilterState();
+      // Pokud vybere "Bez kampaňových" a má vypnuté globální, zapneme globální
+      const nextIncludeGlobal =
+        campaignFilter === 'none' && !state.includeGlobal
+          ? true
+          : state.includeGlobal;
+      return {
+        includeGlobal: nextIncludeGlobal,
+        campaignFilter,
         views: {
           ...state.views,
           global: {

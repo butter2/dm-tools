@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Pencil, Plus, ScrollText, Search, Trash2 } from 'lucide-react';
 import { deleteCard } from '../../db/cardRepository';
 import {
   DEFAULT_PAGE_SIZE,
@@ -20,12 +20,71 @@ import {
 } from './cardMeta';
 import { CardTypeIcon } from './CardTypeIcon';
 
+export function FilterToggleSwitch({
+  checked,
+  onChange,
+  label,
+  badge,
+  title,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  badge?: string | number;
+  title?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      title={title}
+      onClick={() => onChange(!checked)}
+      className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition ${
+        checked
+          ? 'border-amber-400/80 bg-amber-50/90 text-amber-900 dark:border-amber-600/70 dark:bg-amber-950/40 dark:text-amber-200'
+          : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800'
+      }`}
+    >
+      <span
+        className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+          checked
+            ? 'bg-amber-600 dark:bg-amber-500'
+            : 'bg-stone-300 dark:bg-stone-600'
+        }`}
+      >
+        <span
+          className={`inline-block h-3 w-3 rounded-full bg-white shadow-xs transition-transform ${
+            checked ? 'translate-x-3.5' : 'translate-x-0.5'
+          }`}
+        />
+      </span>
+      <span>{label}</span>
+      {badge !== undefined && (
+        <span
+          className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+            checked
+              ? 'bg-amber-200/80 text-amber-900 dark:bg-amber-900/70 dark:text-amber-200'
+              : 'bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400'
+          }`}
+        >
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
 interface CardListViewProps {
   /** Unikátní klíč pohledu pro zapamatování filtrů a pozice scrollu (např. 'global' nebo 'campaign:<id>') */
   viewKey: string;
   cards: Card[];
   /** Kontext pro tlačítko Zpět při otevření nebo editaci karty z tohoto seznamu */
   backOrigin?: ReturnOrigin;
+  /** Volitelné ovládací prvky rozsahu (např. výběr kampaně + toggle globálních karet na /cards) */
+  scopeControls?: ReactNode;
+  /** Mapa campaignId -> název kampaně pro zobrazení štítku u kampaňových karet */
+  campaignNameMap?: Map<string, string>;
   newCardUrl: string;
   newCardLabel?: string;
   showRulesetFilter?: boolean;
@@ -110,6 +169,8 @@ export function CardListView({
   viewKey,
   cards,
   backOrigin,
+  scopeControls,
+  campaignNameMap,
   newCardUrl,
   newCardLabel = 'Nová karta',
   showRulesetFilter = false,
@@ -302,6 +363,33 @@ export function CardListView({
         )}
       </div>
 
+      {/* Jednotná lišta rozsahu (kampaň, globální) & dílčích schopností */}
+      {(scopeControls ||
+        (hiddenCount > 0 &&
+          (selectedType === 'ability' || selectedType === 'all'))) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-stone-200/80 bg-stone-50/70 p-2 dark:border-stone-800 dark:bg-stone-900/50">
+          {scopeControls}
+
+          {hiddenCount > 0 &&
+            (selectedType === 'ability' || selectedType === 'all') && (
+              <div className="sm:ml-auto">
+                <FilterToggleSwitch
+                  checked={showHiddenSubcards}
+                  onChange={(next) =>
+                    updateView(viewKey, {
+                      showHiddenSubcards: next,
+                      visibleCount: DEFAULT_PAGE_SIZE,
+                    })
+                  }
+                  label="Dílčí schopnosti"
+                  badge={hiddenCount}
+                  title="Zobrazit i dílčí schopnosti a akce vygenerované pro jednotlivá SRD monstra"
+                />
+              </div>
+            )}
+        </div>
+      )}
+
       {/* Filtry podle typu karty */}
       <div className="flex flex-wrap gap-1.5">
         <button
@@ -385,27 +473,6 @@ export function CardListView({
         </div>
       )}
 
-      {/* Přepínač pro dílčí schopnosti SRD monster (drží si stav v store) */}
-      {hiddenCount > 0 &&
-        (selectedType === 'ability' || selectedType === 'all') && (
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
-            <input
-              type="checkbox"
-              checked={showHiddenSubcards}
-              onChange={(e) =>
-                updateView(viewKey, {
-                  showHiddenSubcards: e.target.checked,
-                  visibleCount: DEFAULT_PAGE_SIZE,
-                })
-              }
-              className="h-3.5 w-3.5 accent-amber-600"
-            />
-            <span>
-              Zobrazit i dílčí schopnosti SRD monster ({hiddenCount})
-            </span>
-          </label>
-        )}
-
       {/* Seznam karet (postupně načítaný po 60 položkách) */}
       {cards.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-stone-300 bg-white/60 p-10 text-center dark:border-stone-700 dark:bg-stone-900/40">
@@ -468,6 +535,14 @@ export function CardListView({
                       {card.ruleset !== 'any' && (
                         <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-500 dark:bg-stone-800 dark:text-stone-400">
                           {card.ruleset === '5e-2014' ? '2014' : '2024'}
+                        </span>
+                      )}
+                      {card.campaignId && campaignNameMap?.get(card.campaignId) && (
+                        <span className="inline-flex items-center gap-1 rounded bg-amber-100/80 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                          <ScrollText className="h-2.5 w-2.5 shrink-0" />
+                          <span className="max-w-[140px] truncate">
+                            {campaignNameMap.get(card.campaignId)}
+                          </span>
                         </span>
                       )}
                     </div>

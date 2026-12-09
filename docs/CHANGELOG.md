@@ -4,6 +4,16 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
 
 ---
 
+## [Milník 6.2] — Filtrování karet podle kampaně (combobox + toggle přepínače) (2026-12-09)
+
+### Vylepšeno
+- **Jednotná lišta filtrů na `/cards` (`CardsPage.tsx`, `CardListView.tsx`, `useCardsViewStore.ts`):**
+  - Odstraněny horní záložky (*Globální kompendium / Všechny karty*) a nahrazeny čistou lištou s **comboboxem kampaně** (*Bez kampaňových karet* / *Všechny kampaně* / konkrétní kampaň) a **toggle přepínačem `Globální`** (včetně ochrany proti prázdné kombinaci a perzistence ve store).
+  - Přepínač pro **dílčí schopnosti SRD monster** nahrazen stejným vizuálně sladěným pilulkovým toggle přepínačem s kompaktním počítadlem zarovnaným vpravo v téže liště.
+  - Kampaňové karty v globálním přehledu nově zobrazují kompaktní štítek s názvem své kampaně; při vybrané konkrétní kampani tlačítko **Nová karta** tuto kampaň rovnou předvyplní.
+
+---
+
 ## [Milník 6.1] — Kontextová navigace & čistý krok Zpět napříč aplikací (2026-12-09)
 
 ### Opraveno & Vylepšeno
