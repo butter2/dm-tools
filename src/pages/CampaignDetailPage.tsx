@@ -5,6 +5,8 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  Check,
+  Download,
   FileText,
   Layers,
   Pencil,
@@ -14,6 +16,11 @@ import {
   X,
 } from 'lucide-react';
 import { db } from '../db/database';
+import {
+  createCampaignBackup,
+  downloadBackupFile,
+  formatBytes,
+} from '../db/backupService';
 import {
   createSession,
   deleteSession,
@@ -135,6 +142,7 @@ export function CampaignDetailPage() {
     if (campaignId) setCampaignTab(campaignId, tab);
   };
   const [newSessionOpen, setNewSessionOpen] = useState(false);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   const data = useLiveQuery(async () => {
     if (!campaignId) return null;
@@ -179,6 +187,21 @@ export function CampaignDetailPage() {
     await deleteSession(session.id);
   };
 
+  const handleExportCampaign = async () => {
+    try {
+      const { backup } = await createCampaignBackup(campaign.id);
+      const { filename, bytes } = downloadBackupFile(backup, campaign.name);
+      setExportNotice(
+        `Exportováno „${filename}“ (${formatBytes(bytes)}, ${backup.sessions.length} sessions, ${backup.cards.length} karet).`,
+      );
+      setTimeout(() => setExportNotice(null), 6000);
+    } catch (err) {
+      setExportNotice(
+        err instanceof Error ? err.message : 'Export kampaně selhal.',
+      );
+    }
+  };
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
       {/* Hlavička kampaně */}
@@ -202,25 +225,44 @@ export function CampaignDetailPage() {
           )}
         </div>
 
-        {activeTab === 'sessions' ? (
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setNewSessionOpen(true)}
-            className="flex h-11 items-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700"
+            onClick={() => void handleExportCampaign()}
+            title="Exportovat tuto kampaň / oneshot jako .dmtools.json"
+            className="flex h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-3.5 text-sm font-medium text-stone-700 shadow-xs transition hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
           >
-            <Plus className="h-4 w-4" />
-            <span>Nová session</span>
+            <Download className="h-4 w-4 text-amber-600" />
+            <span>Export</span>
           </button>
-        ) : (
-          <Link
-            to={`/cards/new?scope=campaign&campaignId=${campaign.id}`}
-            className="flex h-11 items-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Nová karta kampaně</span>
-          </Link>
-        )}
+
+          {activeTab === 'sessions' ? (
+            <button
+              type="button"
+              onClick={() => setNewSessionOpen(true)}
+              className="flex h-11 items-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Nová session</span>
+            </button>
+          ) : (
+            <Link
+              to={`/cards/new?scope=campaign&campaignId=${campaign.id}`}
+              className="flex h-11 items-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Nová karta kampaně</span>
+            </Link>
+          )}
+        </div>
       </div>
+
+      {exportNotice && (
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <Check className="h-4 w-4 shrink-0" />
+          <span>{exportNotice}</span>
+        </div>
+      )}
 
       {/* Záložky */}
       <div className="mt-6 flex gap-1 border-b border-stone-200 dark:border-stone-800">

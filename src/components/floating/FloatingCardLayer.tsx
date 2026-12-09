@@ -5,6 +5,7 @@ import { FloatingCardWindow } from './FloatingCardWindow';
 export function FloatingCardLayer() {
   const windows = useTableStore((s) => s.windows);
   const closeWindow = useTableStore((s) => s.closeWindow);
+  const clampWindowsToViewport = useTableStore((s) => s.clampWindowsToViewport);
 
   // Escape zavře nejvrchnější plovoucí okno
   useEffect(() => {
@@ -19,6 +20,18 @@ export function FloatingCardLayer() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [windows, closeWindow]);
+
+  // Při otočení tabletu nebo změně velikosti okna hlídáme, aby karty neutekly mimo obrazovku
+  useEffect(() => {
+    if (windows.length === 0) return;
+    const onResize = () => clampWindowsToViewport();
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, [windows.length, clampWindowsToViewport]);
 
   if (windows.length === 0) return null;
 

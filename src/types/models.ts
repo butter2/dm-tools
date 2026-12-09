@@ -317,10 +317,14 @@ export interface AppSettings {
 export interface BackupFile {
   schemaVersion: 4;
   exportedAt: string;
+  appVersion?: string;
   scope: 'full' | 'campaign' | 'rule-pack';
+  includesSystemCards?: boolean;
   campaigns: Campaign[];
   sessions: Session[];
   sessionRuntime: SessionRuntimeState[];
   cards: Card[];
   dmScreenPins: DmScreenPin[];
+  rulePacks?: RulePack[];
+  settings?: AppSettings;
 }

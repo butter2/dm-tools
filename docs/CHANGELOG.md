@@ -4,6 +4,20 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
 
 ---
 
+## [Milník 6] — Export / Import záloh (`.dmtools.json`) & PWA doladění pro tablet (2026-12-09)
+
+### Přidáno
+- **Zálohovací a přenosová služba (`src/db/backupService.ts`, rozšíření `BackupFile` v `models.ts`):**
+  - **Kompletní export (`.dmtools.json`):** Exportuje kampaně, sessions, stav DM stolu (`sessionRuntime`), karty, připnuté dlaždice DM Screenu, `rulePacks` i nastavení aplikace. Ve výchozím nastavení obsahuje i systémové SRD karty (soběstačný balíček ~4,5 MB pro Google Disk); jedním zaškrtnutím lze případně vyexportovat jen vlastní data (~desítky KB).
+  - **Export jedné kampaně / oneshotu (`CampaignDetailPage.tsx`):** Přibalí kampaň, všechny její sessions, stav stolu, kampaňové karty a automaticky rekurzivně dohledá i vlastní (non-SRD) globální karty odkazované přes `@pilulky` nebo vazby v kartách.
+  - **Bezpečný import s náhledem (`SettingsPage.tsx`):** Validuje schéma `schemaVersion: 4`, před zápisem zobrazí přesné počty kampaní, sessions, vlastních i SRD karet a umožní zvolit **Sloučit / aktualizovat podle ID** (doporučeno) nebo **Kompletně přepsat lokální databázi** (pro čistou synchronizaci PC → tablet), vše v jedné atomické Dexie transakci s automatickým pročištěním in-memory cache seznamu karet (`useCardsViewStore.clearCache()`).
+- **Tabletové UX & PWA doladění (`index.html`, `vite.config.ts`, `index.css`, `TopActionBar.tsx`, `useTableStore.ts`, `FloatingCardLayer.tsx`, `FloatingCardWindow.tsx`):**
+  - Doplněny Apple/Android standalone PWA meta tagy (`viewport-fit=cover`, `apple-mobile-web-app-capable`, `apple-touch-icon`) a rozšířen Web App Manifest (`id`, `start_url`, `lang: 'cs'`, `orientation: 'any'`).
+  - Automatické hlídání hranic plovoucích oken při otočení tabletu (`clampWindowsToViewport()` na `resize` a `orientationchange`) + větší dotykové ovládací prvky v hlavičce oken (`36×36px`) a větší checkboxy na dotykových zařízeních (`pointer: coarse`).
+  - Přidán nenápadný **Offline** indikátor do horní lišty (`TopActionBar`), když je tablet bez připojení.
+
+---
+
 ## [Milník 5.2] — Rychlé načítání seznamu karet: Lazy load, cache & perzistence filtrů/scrollu (2026-12-09)
 
 ### Opraveno & Zrychleno

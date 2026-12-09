@@ -24,6 +24,7 @@ interface TableState {
   moveWindow: (windowId: string, x: number, y: number, autoPin?: boolean) => void;
   toggleWindowSize: (windowId: string) => void;
   bringToFront: (windowId: string) => void;
+  clampWindowsToViewport: () => void;
   closeAllWindows: () => void;
 }
 
@@ -169,6 +170,24 @@ export const useTableStore = create<TableState>((set, get) => ({
         windows: state.windows.map((w) =>
           w.windowId === windowId ? { ...w, zIndex: nextZ } : w,
         ),
+      };
+    }),
+
+  clampWindowsToViewport: () =>
+    set((state) => {
+      if (state.windows.length === 0 || typeof window === 'undefined') {
+        return state;
+      }
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const maxWidth = Math.max(280, vw - 16);
+      return {
+        windows: state.windows.map((w) => {
+          const width = Math.min(w.width, maxWidth);
+          const x = Math.max(8, Math.min(w.x, vw - width - 8));
+          const y = Math.max(HEADER_HEIGHT + 4, Math.min(w.y, Math.max(HEADER_HEIGHT + 4, vh - 120)));
+          return { ...w, width, x, y };
+        }),
       };
     }),
 

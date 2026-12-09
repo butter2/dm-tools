@@ -11,12 +11,18 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
+        id: '/',
+        start_url: '/',
+        scope: '/',
+        lang: 'cs',
         name: 'DM Tools — D&D Session Assistant',
         short_name: 'DM Tools',
         description: 'Offline-first nástroj pro přípravu a vedení D&D 5e sezení.',
         theme_color: '#1c1917',
         background_color: '#faf7f2',
         display: 'standalone',
+        orientation: 'any',
+        categories: ['games', 'utilities', 'productivity'],
         icons: [
           {
             src: 'icon.svg',

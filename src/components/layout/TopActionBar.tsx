@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -7,6 +8,7 @@ import {
   Shield,
   SunMedium,
   ChevronRight,
+  WifiOff,
 } from 'lucide-react';
 import { db } from '../../db/database';
 import { useUiStore } from '../../store/useUiStore';
@@ -17,6 +19,20 @@ export function TopActionBar() {
   const setSearchOpen = useUiStore((s) => s.setSearchOpen);
   const setDmScreenOpen = useUiStore((s) => s.setDmScreenOpen);
   const wakeLockActive = useUiStore((s) => s.wakeLockActive);
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  );
+
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   // Extrakce ID pro kontextové breadcrumbs
   const campaignMatch = pathname.match(/^\/campaigns\/([^/]+)/);
@@ -145,6 +161,16 @@ export function TopActionBar() {
 
       {/* Pravá část: Quick Actions */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {isOffline && (
+          <span
+            title="Aplikace běží plně offline z lokální databáze"
+            className="flex h-8 items-center gap-1 rounded-full bg-stone-200/80 px-2.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300"
+          >
+            <WifiOff className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Offline</span>
+          </span>
+        )}
+
         {wakeLockActive && (
           <span
             title="Displej zůstává zapnutý (Screen Wake Lock)"

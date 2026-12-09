@@ -16,6 +16,18 @@
 
 body {
   background-color: var(--paper-bg);
+  -webkit-tap-highlight-color: transparent;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
 }
 
 /* Typografie a DM bloky pro TipTap editor i čtecí Play režim */
@@ -114,6 +126,13 @@ body {
   height: 1.05rem;
   accent-color: #d97706;
   cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .dm-prose ul[data-type="taskList"] li > label input[type="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
 }
 
 .dm-prose ul[data-type="taskList"] li[data-checked="true"] > div {

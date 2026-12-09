@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  AlertTriangle,
   BookMarked,
   Check,
   Database,
+  Download,
   DownloadCloud,
+  FileJson,
   Loader2,
   Monitor,
   Moon,
@@ -14,14 +17,26 @@ import {
   SunMedium,
   Trash2,
   Type,
+  Upload,
+  X,
 } from 'lucide-react';
 import { db } from '../db/database';
+import {
+  createFullBackup,
+  downloadBackupFile,
+  formatBytes,
+  getLastBackupAt,
+  importBackup,
+  parseAndValidateBackup,
+  type ParsedBackupPreview,
+} from '../db/backupService';
 import {
   hardResetDatabase,
   importBundledSrd2014,
   resetDefaultDmScreenPins,
 } from '../db/rulePackService';
 import { isWakeLockSupported } from '../hooks/useWakeLock';
+import { useCardsViewStore } from '../store/useCardsViewStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useUiStore } from '../store/useUiStore';
 import type { AppSettings, Ruleset } from '../types/models';
@@ -37,6 +52,19 @@ export function SettingsPage() {
     kind: 'ok' | 'error';
     text: string;
   } | null>(null);
+
+  // Zálohy & import
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [includeSystemInExport, setIncludeSystemInExport] = useState(true);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() =>
+    getLastBackupAt(),
+  );
+  const [importPreview, setImportPreview] = useState<ParsedBackupPreview | null>(
+    null,
+  );
+  const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
+  const [importDmPins, setImportDmPins] = useState(true);
+  const [importSettingsFlag, setImportSettingsFlag] = useState(false);
 
   const stats = useLiveQuery(async () => {
     const [campaigns, sessions, cards, rulePacks, pins] = await Promise.all([
@@ -116,6 +144,7 @@ export function SettingsPage() {
     setFeedback(null);
     try {
       await hardResetDatabase();
+      useCardsViewStore.getState().clearCache();
       const res = await importBundledSrd2014({ resetDmScreenPins: true });
       setFeedback({
         kind: 'ok',
@@ -125,6 +154,96 @@ export function SettingsPage() {
       setFeedback({
         kind: 'error',
         text: err instanceof Error ? err.message : 'Chyba při resetu databáze.',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleExportFull = async () => {
+    setBusyAction('export');
+    setFeedback(null);
+    try {
+      const backup = await createFullBackup({
+        includeSystemCards: includeSystemInExport,
+        includeSettings: true,
+      });
+      const { filename, bytes } = downloadBackupFile(backup);
+      setLastBackupAt(backup.exportedAt);
+      setFeedback({
+        kind: 'ok',
+        text: `Záloha „${filename}“ (${formatBytes(bytes)}) byla vygenerována (${backup.campaigns.length} kampaní, ${backup.sessions.length} sessions, ${backup.cards.length} karet). Můžeš ji nahrát na Google Disk.`,
+      });
+    } catch (err) {
+      setFeedback({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Chyba při vytváření zálohy.',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSelectBackupFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset hodnoty, aby šlo vybrat stejný soubor opakovaně
+    e.target.value = '';
+    if (!file) return;
+
+    setBusyAction('parse');
+    setFeedback(null);
+    try {
+      const preview = await parseAndValidateBackup(file);
+      setImportPreview(preview);
+      setImportMode('merge');
+      setImportDmPins(preview.dmScreenPinsCount > 0);
+      setImportSettingsFlag(false);
+    } catch (err) {
+      setFeedback({
+        kind: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Soubor zálohy se nepodařilo načíst.',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!importPreview) return;
+
+    if (importMode === 'replace') {
+      const ok = window.confirm(
+        'Opravdu kompletně přepsat lokální data obsahem této zálohy? Aktuální lokální kampaně a změny, které nejsou v souboru, budou smazány.',
+      );
+      if (!ok) return;
+    }
+
+    setBusyAction('import');
+    setFeedback(null);
+    try {
+      const result = await importBackup(importPreview.backup, {
+        mode: importMode,
+        importDmScreenPins: importDmPins,
+        importSettings: importSettingsFlag,
+      });
+      const modeLabel =
+        importMode === 'replace' ? 'nahrazeno ze zálohy' : 'sloučeno ze zálohy';
+      setImportPreview(null);
+      setFeedback({
+        kind: 'ok',
+        text: `Import dokončen (${modeLabel}): ${result.campaignsImported} kampaní, ${result.sessionsImported} sessions, ${result.cardsImported} karet${
+          result.dmScreenPinsImported > 0
+            ? `, ${result.dmScreenPinsImported} dlaždic DM Screenu`
+            : ''
+        }.`,
+      });
+    } catch (err) {
+      setFeedback({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Chyba při importu zálohy.',
       });
     } finally {
       setBusyAction(null);
@@ -394,10 +513,103 @@ export function SettingsPage() {
             </div>
           )}
 
+          {/* Export & Import přes soubory / Google Disk */}
+          <div className="space-y-4 border-t border-stone-200 pt-4 dark:border-stone-800">
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                Přenos &amp; Záloha (.dmtools.json / Google Disk)
+              </h3>
+              <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                Na PC vyexportuj soubor <code>.dmtools.json</code> a ulož ho na
+                Google Disk. Na tabletu ho pak jednoduše vyber tlačítkem Import
+                níže.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {/* Export box */}
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 dark:border-stone-800 dark:bg-stone-950/40">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-stone-800 dark:text-stone-200">
+                    <Download className="h-4 w-4 text-amber-600" />
+                    <span>Exportovat zálohu</span>
+                  </div>
+                  <label className="flex cursor-pointer items-start gap-2 text-xs text-stone-600 dark:text-stone-400">
+                    <input
+                      type="checkbox"
+                      checked={includeSystemInExport}
+                      onChange={(e) => setIncludeSystemInExport(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded accent-amber-600"
+                    />
+                    <span>
+                      Zahrnout i systémové SRD karty (soběstačný soubor ~4,5 MB)
+                    </span>
+                  </label>
+                  {lastBackupAt && (
+                    <p className="text-[11px] text-stone-400">
+                      Poslední export:{' '}
+                      {new Date(lastBackupAt).toLocaleString('cs-CZ')}
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => void handleExportFull()}
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-amber-600 px-3.5 text-xs font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
+                >
+                  {busyAction === 'export' ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4" />
+                  )}
+                  <span>Exportovat .dmtools.json</span>
+                </button>
+              </div>
+
+              {/* Import box */}
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 dark:border-stone-800 dark:bg-stone-950/40">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-stone-800 dark:text-stone-200">
+                    <Upload className="h-4 w-4 text-amber-600" />
+                    <span>Importovat ze souboru</span>
+                  </div>
+                  <p className="text-xs text-stone-600 dark:text-stone-400">
+                    Podporuje kompletní zálohu i export jedné kampaně. Před
+                    zápisem uvidíš přehled obsahu a zvolíš sloučení nebo přepis.
+                  </p>
+                </div>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,.dmtools.json,application/json"
+                  onChange={(e) => void handleSelectBackupFile(e)}
+                  className="hidden"
+                />
+
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-3.5 text-xs font-semibold text-stone-800 transition hover:bg-stone-50 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:hover:bg-stone-800"
+                >
+                  {busyAction === 'parse' ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Upload className="h-4 w-4" />
+                  )}
+                  <span>Vybrat soubor .dmtools.json</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4 dark:border-stone-800">
             <p className="text-xs text-stone-400">
-              Export / Import zálohy `.dmtools.json` přes Google Disk přibude v
-              Milníku 6.
+              Všechna data jsou uložena lokálně v prohlížeči (IndexedDB) a
+              fungují plně offline.
             </p>
             <button
               type="button"
@@ -415,6 +627,222 @@ export function SettingsPage() {
           </div>
         </section>
       </div>
+
+      {/* Modální náhled a potvrzení importu zálohy */}
+      {importPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => busyAction === null && setImportPreview(null)}
+            className="fixed inset-0 bg-stone-950/65 backdrop-blur-[1px]"
+          />
+          <div className="relative z-10 flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl dark:border-stone-700 dark:bg-stone-900">
+            <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4 dark:border-stone-800">
+              <div className="flex items-center gap-2">
+                <FileJson className="h-5 w-5 text-amber-600" />
+                <h2 className="text-base font-bold">Náhled importu zálohy</h2>
+              </div>
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => setImportPreview(null)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-sm">
+              {/* Metadata souboru */}
+              <div className="rounded-xl bg-stone-50 p-3 text-xs dark:bg-stone-800/70">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="truncate font-bold text-stone-800 dark:text-stone-100">
+                    {importPreview.fileName}
+                  </span>
+                  <span className="rounded-md bg-amber-100 px-2 py-0.5 font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                    {importPreview.scope === 'campaign'
+                      ? 'Jednotlivá kampaň'
+                      : 'Kompletní záloha'}
+                  </span>
+                </div>
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-stone-500 dark:text-stone-400">
+                  <span>Velikost: {formatBytes(importPreview.fileSizeBytes)}</span>
+                  <span>
+                    Exportováno:{' '}
+                    {new Date(importPreview.exportedAt).toLocaleString('cs-CZ')}
+                  </span>
+                </div>
+              </div>
+
+              {/* Počty položek */}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  ['Kampaně', importPreview.campaignsCount],
+                  ['Sessions', importPreview.sessionsCount],
+                  ['Vlastní karty', importPreview.customCardsCount],
+                  ['SRD karty', importPreview.systemCardsCount],
+                ].map(([label, val]) => (
+                  <div
+                    key={label}
+                    className="rounded-xl border border-stone-200 p-2.5 text-center dark:border-stone-800"
+                  >
+                    <div className="text-lg font-bold">{val}</div>
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                      {label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {importPreview.campaignNames.length > 0 && (
+                <div className="text-xs text-stone-600 dark:text-stone-400">
+                  <span className="font-semibold text-stone-800 dark:text-stone-200">
+                    Obsažené kampaně:{' '}
+                  </span>
+                  {importPreview.campaignNames.slice(0, 6).join(', ')}
+                  {importPreview.campaignNames.length > 6 &&
+                    ` (+${importPreview.campaignNames.length - 6} dalších)`}
+                </div>
+              )}
+
+              {/* Režim importu */}
+              <div className="space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                  Jak data nahrát
+                </div>
+
+                <label
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${
+                    importMode === 'merge'
+                      ? 'border-amber-500 bg-amber-50/70 dark:border-amber-500 dark:bg-amber-950/30'
+                      : 'border-stone-200 hover:bg-stone-50 dark:border-stone-800 dark:hover:bg-stone-800/50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="import-mode"
+                    checked={importMode === 'merge'}
+                    onChange={() => setImportMode('merge')}
+                    className="mt-0.5 accent-amber-600"
+                  />
+                  <div className="text-xs">
+                    <div className="font-bold text-stone-900 dark:text-stone-100">
+                      Sloučit / aktualizovat podle ID (Doporučeno)
+                    </div>
+                    <p className="mt-0.5 text-stone-600 dark:text-stone-400">
+                      Přidá nové kampaně, sessions a karty a aktualizuje ty se
+                      stejným ID. Ostatní lokální data zůstanou zachována.
+                    </p>
+                  </div>
+                </label>
+
+                {importPreview.scope === 'full' && (
+                  <label
+                    className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${
+                      importMode === 'replace'
+                        ? 'border-red-400 bg-red-50/70 dark:border-red-700 dark:bg-red-950/30'
+                        : 'border-stone-200 hover:bg-stone-50 dark:border-stone-800 dark:hover:bg-stone-800/50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="import-mode"
+                      checked={importMode === 'replace'}
+                      onChange={() => setImportMode('replace')}
+                      className="mt-0.5 accent-red-600"
+                    />
+                    <div className="text-xs">
+                      <div className="font-bold text-stone-900 dark:text-stone-100">
+                        Kompletně přepsat lokální databázi
+                      </div>
+                      <p className="mt-0.5 text-stone-600 dark:text-stone-400">
+                        Smaže aktuální lokální stav a nahraje přesný obsah
+                        souboru. Ideální pro čistý přenos PC → tablet.
+                      </p>
+                    </div>
+                  </label>
+                )}
+
+                {importMode === 'replace' && !importPreview.includesSystemCards && (
+                  <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>
+                      Tato záloha neobsahuje systémové SRD karty. Po přepsání je
+                      bude potřeba znovu načíst tlačítkem{' '}
+                      <strong>Načíst SRD 2014 balíček</strong> výše (nebo zvol
+                      režim <strong>Sloučit</strong>).
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Volitelné přebírání DM Screenu a nastavení */}
+              {(importPreview.dmScreenPinsCount > 0 || importPreview.hasSettings) && (
+                <div className="space-y-2 border-t border-stone-200 pt-3 dark:border-stone-800">
+                  {importPreview.dmScreenPinsCount > 0 && importMode === 'merge' && (
+                    <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-700 dark:text-stone-300">
+                      <input
+                        type="checkbox"
+                        checked={importDmPins}
+                        onChange={(e) => setImportDmPins(e.target.checked)}
+                        className="h-4 w-4 rounded accent-amber-600"
+                      />
+                      <span>
+                        Převzít připnuté dlaždice DM Screenu (
+                        {importPreview.dmScreenPinsCount})
+                      </span>
+                    </label>
+                  )}
+                  {importPreview.hasSettings && (
+                    <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-700 dark:text-stone-300">
+                      <input
+                        type="checkbox"
+                        checked={importSettingsFlag}
+                        onChange={(e) => setImportSettingsFlag(e.target.checked)}
+                        className="h-4 w-4 rounded accent-amber-600"
+                      />
+                      <span>
+                        Převzít také nastavení vzhledu, písma a Wake Locku
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-stone-200 px-5 py-3.5 dark:border-stone-800">
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => setImportPreview(null)}
+                className="h-10 rounded-xl px-4 text-xs font-semibold text-stone-600 hover:bg-stone-100 disabled:opacity-50 dark:text-stone-300 dark:hover:bg-stone-800"
+              >
+                Zrušit
+              </button>
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => void handleConfirmImport()}
+                className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-semibold text-white transition disabled:opacity-50 ${
+                  importMode === 'replace'
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : 'bg-amber-600 hover:bg-amber-700'
+                }`}
+              >
+                {busyAction === 'import' ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}
+                <span>
+                  {importMode === 'replace'
+                    ? 'Přepsat databázi'
+                    : 'Importovat data'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -100,7 +100,7 @@ export function FloatingCardWindow({ win }: FloatingCardWindowProps) {
       }}
       onPointerDown={() => bringToFront(win.windowId)}
       onClick={(e) => e.stopPropagation()}
-      className={`fixed flex max-h-[76vh] flex-col overflow-hidden rounded-2xl border border-t-4 bg-white shadow-2xl dark:bg-stone-900 ${meta.accentBorderClass} ${
+      className={`fixed flex max-h-[78vh] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-2xl border border-t-4 bg-white shadow-2xl dark:bg-stone-900 ${meta.accentBorderClass} ${
         win.pinned
           ? 'border-amber-400/80 ring-1 ring-amber-400/30 dark:border-amber-600/70'
           : 'border-stone-200 dark:border-stone-700'
@@ -139,8 +139,8 @@ export function FloatingCardWindow({ win }: FloatingCardWindowProps) {
           )}
         </div>
 
-        {/* Ovládací tlačítka hlavičky (velké dotykové cíle) */}
-        <div className="flex shrink-0 items-center gap-0.5">
+        {/* Ovládací tlačítka hlavičky (velké dotykové cíle pro tablet) */}
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => togglePin(win.windowId)}
@@ -149,7 +149,7 @@ export function FloatingCardWindow({ win }: FloatingCardWindowProps) {
                 ? 'Odepnout (zavře se kliknutím na scénář)'
                 : 'Připnout na stůl (zůstane otevřené nad scénářem)'
             }
-            className={`flex h-8 w-8 items-center justify-center rounded-lg transition ${
+            className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${
               win.pinned
                 ? 'bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/50 dark:text-amber-300'
                 : 'text-stone-500 hover:bg-stone-200/80 dark:text-stone-400 dark:hover:bg-stone-800'
@@ -166,7 +166,7 @@ export function FloatingCardWindow({ win }: FloatingCardWindowProps) {
             type="button"
             onClick={() => toggleWindowSize(win.windowId)}
             title={isWide ? 'Zmenšit šířku okna' : 'Rozšířit okno'}
-            className="hidden h-8 w-8 items-center justify-center rounded-lg text-stone-500 transition hover:bg-stone-200/80 dark:text-stone-400 dark:hover:bg-stone-800 sm:flex"
+            className="hidden h-9 w-9 items-center justify-center rounded-lg text-stone-500 transition hover:bg-stone-200/80 dark:text-stone-400 dark:hover:bg-stone-800 sm:flex"
           >
             {isWide ? (
               <Minimize2 className="h-4 w-4" />
@@ -179,7 +179,7 @@ export function FloatingCardWindow({ win }: FloatingCardWindowProps) {
             <Link
               to={`/cards/${card.id}`}
               title="Otevřít celou kartu (detail / editace)"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 transition hover:bg-stone-200/80 dark:text-stone-400 dark:hover:bg-stone-800"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-stone-500 transition hover:bg-stone-200/80 dark:text-stone-400 dark:hover:bg-stone-800"
             >
               <ExternalLink className="h-4 w-4" />
             </Link>
@@ -189,7 +189,7 @@ export function FloatingCardWindow({ win }: FloatingCardWindowProps) {
             type="button"
             onClick={() => closeWindow(win.windowId)}
             title="Zavřít okno (zůstane v proužku Na stole)"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 transition hover:bg-red-50 hover:text-red-600 dark:text-stone-400 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-stone-500 transition hover:bg-red-50 hover:text-red-600 dark:text-stone-400 dark:hover:bg-red-950/50 dark:hover:text-red-400"
           >
             <X className="h-4 w-4" />
           </button>

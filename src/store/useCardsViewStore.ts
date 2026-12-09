@@ -39,6 +39,7 @@ interface CardsViewStore {
   setCampaignTab: (campaignId: string, tab: 'sessions' | 'cards') => void;
   updateView: (viewKey: string, patch: Partial<CardListFilterState>) => void;
   setCachedCards: (viewKey: string, cards: Card[]) => void;
+  clearCache: () => void;
 }
 
 export const useCardsViewStore = create<CardsViewStore>((set) => ({
@@ -83,4 +84,6 @@ export const useCardsViewStore = create<CardsViewStore>((set) => ({
     set((state) => ({
       cachedCards: { ...state.cachedCards, [viewKey]: cards },
     })),
+
+  clearCache: () => set({ cachedCards: {} }),
 }));
