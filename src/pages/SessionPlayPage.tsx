@@ -1,12 +1,16 @@
-import { Link, useNavigate, useParams } from 'react-router';
+import { useEffect } from 'react';
+import { Link, useParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, Layers } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { db } from '../db/database';
 import { updateSession } from '../db/repositories';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { useTableStore } from '../store/useTableStore';
 import type { RichTextDoc } from '../types/models';
 import { extractPlainTextFromRichDoc } from '../components/cards/cardMeta';
 import { RichTextViewer } from '../components/editor/RichTextViewer';
+import { ActiveTray } from '../components/floating/ActiveTray';
+import { FloatingCardLayer } from '../components/floating/FloatingCardLayer';
 
 const FONT_SIZE_CLASS = {
   sm: 'text-sm leading-relaxed',
@@ -16,8 +20,16 @@ const FONT_SIZE_CLASS = {
 
 export function SessionPlayPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
-  const navigate = useNavigate();
   const scriptFontSize = useSettingsStore((s) => s.scriptFontSize);
+
+  const setActiveSession = useTableStore((s) => s.setActiveSession);
+  const openCard = useTableStore((s) => s.openCard);
+  const closeUnpinned = useTableStore((s) => s.closeUnpinned);
+
+  useEffect(() => {
+    setActiveSession(sessionId ?? null);
+    return () => setActiveSession(null);
+  }, [sessionId, setActiveSession]);
 
   const session = useLiveQuery(
     () => (sessionId ? db.sessions.get(sessionId) : undefined),
@@ -60,8 +72,11 @@ export function SessionPlayPage() {
 
   return (
     <div className="relative flex min-h-[calc(100vh-3.5rem)]">
-      {/* Hlavní plátno — „papír se scénářem“ */}
-      <article className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
+      {/* Hlavní plátno — „papír se scénářem“; tap mimo zavře nepřipnutý náhled */}
+      <article
+        onClick={() => closeUnpinned()}
+        className="flex-1 px-4 py-6 sm:px-8 sm:py-8"
+      >
         <div className="mx-auto max-w-3xl rounded-2xl border border-stone-200/80 bg-[var(--paper-surface)] p-6 shadow-xs dark:border-stone-800 sm:p-10">
           <header className="border-b border-stone-200 pb-4 dark:border-stone-800">
             <div className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
@@ -87,7 +102,7 @@ export function SessionPlayPage() {
               <RichTextViewer
                 content={session.content}
                 className={FONT_SIZE_CLASS[scriptFontSize]}
-                onCardClick={(cardId) => navigate(`/cards/${cardId}`)}
+                onCardClick={(cardId) => openCard(cardId)}
                 onContentChange={(nextDoc) => void handleCheckboxToggle(nextDoc)}
               />
             )}
@@ -95,20 +110,11 @@ export function SessionPlayPage() {
         </div>
       </article>
 
-      {/* Pravý proužek „Na stole“ (oživíme plovoucími kartami v Milníku 4) */}
-      <aside className="hidden w-56 shrink-0 border-l border-stone-200 bg-white/60 p-3 dark:border-stone-800 dark:bg-stone-900/50 lg:flex lg:flex-col">
-        <div className="flex items-center justify-between border-b border-stone-200 pb-2 text-xs font-semibold uppercase tracking-wider text-stone-500 dark:border-stone-800 dark:text-stone-400">
-          <span>Na stole</span>
-          <span>0</span>
-        </div>
-        <div className="flex flex-1 flex-col items-center justify-center px-2 text-center text-xs text-stone-400">
-          <Layers className="mb-2 h-5 w-5 opacity-60" />
-          <p>
-            Karty kliknuté z pilulek ve scénáři se zobrazí zde a otevřou se jako
-            plovoucí okna (Milník 4).
-          </p>
-        </div>
-      </aside>
+      {/* Pravý proužek „Na stole“ */}
+      <ActiveTray sessionId={session.id} />
+
+      {/* Plovoucí karty nad scénářem (žijí pouze na této obrazovce session) */}
+      <FloatingCardLayer />
     </div>
   );
 }

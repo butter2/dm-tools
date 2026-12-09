@@ -6,6 +6,7 @@ import { db } from '../../db/database';
 import { useThemeSync } from '../../hooks/useThemeSync';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import { useUiStore } from '../../store/useUiStore';
+import { useTableStore } from '../../store/useTableStore';
 import {
   CARD_TYPE_META,
   normalizeSearchText,
@@ -17,6 +18,8 @@ import { NavDrawer } from './NavDrawer';
 function QuickSearchPlaceholderModal() {
   const searchOpen = useUiStore((s) => s.searchOpen);
   const setSearchOpen = useUiStore((s) => s.setSearchOpen);
+  const activeSessionId = useTableStore((s) => s.activeSessionId);
+  const openCardOnTable = useTableStore((s) => s.openCard);
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
 
@@ -115,7 +118,11 @@ function QuickSearchPlaceholderModal() {
                       type="button"
                       onClick={() => {
                         setSearchOpen(false);
-                        navigate(`/cards/${card.id}`);
+                        if (activeSessionId) {
+                          openCardOnTable(card.id);
+                        } else {
+                          navigate(`/cards/${card.id}`);
+                        }
                       }}
                       className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-stone-100 dark:hover:bg-stone-800"
                     >

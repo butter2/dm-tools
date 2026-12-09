@@ -1,0 +1,34 @@
+import { useEffect } from 'react';
+import { useTableStore } from '../../store/useTableStore';
+import { FloatingCardWindow } from './FloatingCardWindow';
+
+export function FloatingCardLayer() {
+  const windows = useTableStore((s) => s.windows);
+  const closeWindow = useTableStore((s) => s.closeWindow);
+
+  // Escape zavře nejvrchnější plovoucí okno
+  useEffect(() => {
+    if (windows.length === 0) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const topWin = [...windows].sort((a, b) => b.zIndex - a.zIndex)[0];
+      if (topWin) {
+        closeWindow(topWin.windowId);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [windows, closeWindow]);
+
+  if (windows.length === 0) return null;
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-40">
+      {windows.map((win) => (
+        <div key={win.windowId} className="pointer-events-auto">
+          <FloatingCardWindow win={win} />
+        </div>
+      ))}
+    </div>
+  );
+}

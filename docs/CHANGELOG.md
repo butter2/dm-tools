@@ -4,6 +4,21 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
 
 ---
 
+## [Milník 4] — DM stůl: Pravý proužek „Na stole“ & Plovoucí karty (2026-12-09)
+
+### Přidáno
+- **Perzistence stolu v Dexie (`src/db/runtimeRepository.ts`):** Ukládání připnutých karet aktuální scény (`activeTrayCardIds`) do `sessionRuntime` (přidání, odebrání jedné karty, vyčištění celého stolu).
+- **Správce plovoucích oken (`src/store/useTableStore.ts`):**
+  - Plovoucí okna žijí výhradně na aktivní obrazovce hraní session (`SessionPlayPage`) a při jejím opuštění se automaticky vyčistí.
+  - 1-tap chování: klik na `@pilulku` okamžitě otevře plovoucí kartu **a zároveň** ji přidá do pravého proužku „Na stole“.
+  - Rozlišení **Rychlý náhled** (`pinned: false` — nahrazuje předchozí nepřipnutý náhled a zavře se tapnutím zpět na scénář) vs. **Připnuté okno** (`pinned: true` — zůstane plavat nad scénářem i při scrollování a umožňuje vyložit více karet vedle sebe s kaskádovým odsazením).
+- **Komponenty DM stolu (`src/components/floating/`):**
+  - `ActiveTray`: Pevný pravý proužek „Na stole“ na PC a tabletu na šířku (`md+`), na úzkém displeji plovoucí tlačítko `Na stole (N)` otevírající vysouvací šuplík zprava. Obsahuje 1-tap toggle karty, indikátor připnutí `📌`, odebrání karty a tlačítko **Vyčistit stůl**.
+  - `FloatingCardWindow` & `FloatingCardLayer`: Přetahování hlavičky myší i prstem (Pointer Events s automatickým připnutím při posunu), 1-tap přepínač šířky okna (kompaktní / široké), přímý proklik na detail/editaci karty a plná podpora **křížových odkazů** uvnitř plovoucích karet (zbraně, schopnosti, spelly, lokace, kondice i `@pilulky` otevírají další plovoucí karty bez opuštění session).
+- **Kontextové `Ctrl+K` vyhledávání (`AppShell.tsx`):** Během hraní session otevírá vyhledanou kartu přímo jako plovoucí kartu na DM stole (místo přesměrování pryč ze scénáře); mimo session dál otevírá plný detail karty.
+
+---
+
 ## [Milník 3] — TipTap WYSIWYG editor, `@pilulky` & křížové odkazy (2026-12-09)
 
 ### Přidáno
