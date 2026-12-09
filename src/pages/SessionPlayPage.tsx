@@ -1,8 +1,12 @@
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft, Layers } from 'lucide-react';
 import { db } from '../db/database';
+import { updateSession } from '../db/repositories';
 import { useSettingsStore } from '../store/useSettingsStore';
+import type { RichTextDoc } from '../types/models';
+import { extractPlainTextFromRichDoc } from '../components/cards/cardMeta';
+import { RichTextViewer } from '../components/editor/RichTextViewer';
 
 const FONT_SIZE_CLASS = {
   sm: 'text-sm leading-relaxed',
@@ -12,6 +16,7 @@ const FONT_SIZE_CLASS = {
 
 export function SessionPlayPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+  const navigate = useNavigate();
   const scriptFontSize = useSettingsStore((s) => s.scriptFontSize);
 
   const session = useLiveQuery(
@@ -44,6 +49,15 @@ export function SessionPlayPage() {
     );
   }
 
+  const isEmpty = !extractPlainTextFromRichDoc(session.content).trim();
+
+  const handleCheckboxToggle = async (nextDoc: RichTextDoc) => {
+    await updateSession(session.id, {
+      content: nextDoc,
+      plainText: extractPlainTextFromRichDoc(nextDoc),
+    });
+  };
+
   return (
     <div className="relative flex min-h-[calc(100vh-3.5rem)]">
       {/* Hlavní plátno — „papír se scénářem“ */}
@@ -63,20 +77,25 @@ export function SessionPlayPage() {
             )}
           </header>
 
-          <div className={`mt-6 whitespace-pre-wrap ${FONT_SIZE_CLASS[scriptFontSize]}`}>
-            {session.plainText.trim() ? (
-              session.plainText
-            ) : (
+          <div className="mt-6">
+            {isEmpty ? (
               <p className="italic text-stone-400">
                 Scénář je zatím prázdný. Otevři ho ikonou tužky ze seznamu
                 sessions a napiš poznámky k sezení.
               </p>
+            ) : (
+              <RichTextViewer
+                content={session.content}
+                className={FONT_SIZE_CLASS[scriptFontSize]}
+                onCardClick={(cardId) => navigate(`/cards/${cardId}`)}
+                onContentChange={(nextDoc) => void handleCheckboxToggle(nextDoc)}
+              />
             )}
           </div>
         </div>
       </article>
 
-      {/* Pravý proužek „Na stole“ (připraveno pro Milník 4: Floating Cards) */}
+      {/* Pravý proužek „Na stole“ (oživíme plovoucími kartami v Milníku 4) */}
       <aside className="hidden w-56 shrink-0 border-l border-stone-200 bg-white/60 p-3 dark:border-stone-800 dark:bg-stone-900/50 lg:flex lg:flex-col">
         <div className="flex items-center justify-between border-b border-stone-200 pb-2 text-xs font-semibold uppercase tracking-wider text-stone-500 dark:border-stone-800 dark:text-stone-400">
           <span>Na stole</span>
@@ -86,7 +105,7 @@ export function SessionPlayPage() {
           <Layers className="mb-2 h-5 w-5 opacity-60" />
           <p>
             Karty kliknuté z pilulek ve scénáři se zobrazí zde a otevřou se jako
-            plovoucí okna.
+            plovoucí okna (Milník 4).
           </p>
         </div>
       </aside>

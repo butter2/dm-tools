@@ -1,35 +1,82 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, Check, Play, Save } from 'lucide-react';
+import { ArrowLeft, Check, Loader2, Play, Save } from 'lucide-react';
 import { db } from '../db/database';
-import { createEmptyDoc, updateSession } from '../db/repositories';
+import { updateSession } from '../db/repositories';
+import type { RichTextDoc } from '../types/models';
+import { extractPlainTextFromRichDoc } from '../components/cards/cardMeta';
+import { RichTextEditor } from '../components/editor/RichTextEditor';
 
 export function SessionEditPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
 
-  const session = useLiveQuery(
-    () => (sessionId ? db.sessions.get(sessionId) : undefined),
-    [sessionId],
-  );
+  const data = useLiveQuery(async () => {
+    if (!sessionId) return null;
+    const session = await db.sessions.get(sessionId);
+    if (!session) return { session: null, campaign: undefined };
+    const campaign = await db.campaigns.get(session.campaignId);
+    return { session, campaign };
+  }, [sessionId]);
+
+  const session = data?.session;
+  const campaign = data?.campaign;
 
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
-  const [plainText, setPlainText] = useState('');
+  const [content, setContent] = useState<RichTextDoc | null>(null);
   const [initializedId, setInitializedId] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'dirty' | 'saving' | 'saved'>('idle');
+
+  const draftRef = useRef({ title: '', summary: '', content: null as RichTextDoc | null });
+  draftRef.current = { title, summary, content };
 
   useEffect(() => {
     if (session && initializedId !== session.id) {
       setTitle(session.title);
       setSummary(session.summary ?? '');
-      setPlainText(session.plainText);
+      setContent(session.content);
       setInitializedId(session.id);
+      setSaveStatus('idle');
     }
   }, [session, initializedId]);
 
-  if (session === undefined) {
+  const persist = useCallback(async () => {
+    if (!session || !draftRef.current.content) return;
+    setSaveStatus('saving');
+    const nextContent = draftRef.current.content;
+    await updateSession(session.id, {
+      title: draftRef.current.title.trim() || session.title,
+      summary: draftRef.current.summary,
+      content: nextContent,
+      plainText: extractPlainTextFromRichDoc(nextContent),
+    });
+    setSaveStatus('saved');
+  }, [session]);
+
+  // Debounced autosave při psaní (800 ms)
+  useEffect(() => {
+    if (saveStatus !== 'dirty') return;
+    const timer = window.setTimeout(() => {
+      void persist();
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [saveStatus, title, summary, content, persist]);
+
+  // Klávesová zkratka Ctrl+S pro okamžité uložení
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void persist();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [persist]);
+
+  if (data === undefined) {
     return (
       <div className="p-8 text-center text-sm text-stone-500">
         Načítám editor session…
@@ -37,7 +84,7 @@ export function SessionEditPage() {
     );
   }
 
-  if (!session) {
+  if (!session || !content) {
     return (
       <div className="p-12 text-center">
         <p className="text-stone-600 dark:text-stone-400">
@@ -54,17 +101,6 @@ export function SessionEditPage() {
     );
   }
 
-  const handleSave = async () => {
-    await updateSession(session.id, {
-      title: title.trim() || session.title,
-      summary,
-      plainText,
-      content: createEmptyDoc(plainText),
-    });
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 1800);
-  };
-
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -77,28 +113,35 @@ export function SessionEditPage() {
         </Link>
 
         <div className="flex items-center gap-2">
+          <span className="text-xs text-stone-400">
+            {saveStatus === 'saving' && (
+              <span className="inline-flex items-center gap-1">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Ukládám…
+              </span>
+            )}
+            {saveStatus === 'saved' && (
+              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                <Check className="h-3.5 w-3.5" />
+                Uloženo
+              </span>
+            )}
+            {saveStatus === 'dirty' && 'Neuložené změny…'}
+          </span>
+
           <button
             type="button"
-            onClick={() => void handleSave()}
+            onClick={() => void persist()}
             className="flex h-10 items-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white transition hover:bg-amber-700"
           >
-            {savedNotice ? (
-              <>
-                <Check className="h-4 w-4" />
-                <span>Uloženo</span>
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4" />
-                <span>Uložit</span>
-              </>
-            )}
+            <Save className="h-4 w-4" />
+            <span>Uložit</span>
           </button>
 
           <button
             type="button"
             onClick={async () => {
-              await handleSave();
+              await persist();
               navigate(`/sessions/${session.id}`);
             }}
             className="flex h-10 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 text-sm font-medium text-stone-700 transition hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
@@ -109,49 +152,55 @@ export function SessionEditPage() {
         </div>
       </div>
 
-      <div className="mt-5 space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-xs dark:border-stone-800 dark:bg-stone-900">
-        <div>
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-400">
-            Název session
-          </label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded-xl border border-stone-200 bg-stone-50/60 px-3.5 py-2.5 text-lg font-bold outline-none focus:border-amber-500 focus:bg-white dark:border-stone-700 dark:bg-stone-950"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-400">
-            Stručné shrnutí
-          </label>
-          <input
-            type="text"
-            value={summary}
-            onChange={(e) => setSummary(e.target.value)}
-            placeholder="Krátký 1-řádkový popisek pro seznam sessions"
-            className="w-full rounded-xl border border-stone-200 bg-stone-50/60 px-3.5 py-2 text-sm outline-none focus:border-amber-500 focus:bg-white dark:border-stone-700 dark:bg-stone-950"
-          />
-        </div>
-
-        <div>
-          <div className="mb-1 flex items-center justify-between">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-400">
-              Scénář session
+      <div className="mt-5 space-y-4">
+        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-400">
+              Název session
             </label>
-            <span className="text-xs text-stone-400">
-              TipTap WYSIWYG editor s @pilulkami přibude v Milníku 3
-            </span>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setSaveStatus('dirty');
+              }}
+              className="w-full rounded-xl border border-stone-200 bg-stone-50/60 px-3.5 py-2 text-base font-bold outline-none focus:border-amber-500 focus:bg-white dark:border-stone-700 dark:bg-stone-950"
+            />
           </div>
-          <textarea
-            rows={14}
-            value={plainText}
-            onChange={(e) => setPlainText(e.target.value)}
-            placeholder="Piš osnovu session, klíčové scény, háčky…"
-            className="w-full rounded-xl border border-stone-200 bg-stone-50/60 p-4 text-sm leading-relaxed outline-none focus:border-amber-500 focus:bg-white dark:border-stone-700 dark:bg-stone-950"
-          />
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-stone-400">
+              Stručné shrnutí
+            </label>
+            <input
+              type="text"
+              value={summary}
+              onChange={(e) => {
+                setSummary(e.target.value);
+                setSaveStatus('dirty');
+              }}
+              placeholder="Krátký 1-řádkový popisek pro seznam sessions"
+              className="w-full rounded-xl border border-stone-200 bg-stone-50/60 px-3.5 py-2 text-sm outline-none focus:border-amber-500 focus:bg-white dark:border-stone-700 dark:bg-stone-950"
+            />
+          </div>
         </div>
+
+        {/* TipTap WYSIWYG editor scénáře */}
+        <RichTextEditor
+          key={session.id}
+          content={content}
+          campaignId={session.campaignId}
+          campaignRuleset={campaign?.ruleset}
+          onChange={(nextDoc) => {
+            setContent(nextDoc);
+            setSaveStatus('dirty');
+          }}
+          onCardClick={async (cardId) => {
+            await persist();
+            navigate(`/cards/${cardId}`);
+          }}
+        />
       </div>
     </div>
   );

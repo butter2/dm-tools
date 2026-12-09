@@ -6,15 +6,15 @@ import { db } from '../db/database';
 import { createCard, updateCard } from '../db/cardRepository';
 import { createEmptyDoc } from '../db/repositories';
 import { useSettingsStore } from '../store/useSettingsStore';
-import type { Card, CardType, Ruleset } from '../types/models';
+import type { Card, CardType, RichTextDoc, Ruleset } from '../types/models';
 import {
   CARD_TYPES,
   CARD_TYPE_META,
   createDefaultCardData,
-  extractPlainTextFromRichDoc,
 } from '../components/cards/cardMeta';
 import { CardTypeIcon } from '../components/cards/CardTypeIcon';
 import { CardFormFields } from '../components/cards/CardFormFields';
+import { RichTextEditor } from '../components/editor/RichTextEditor';
 
 const INPUT_CLASS =
   'w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-stone-700 dark:bg-stone-950';
@@ -53,7 +53,7 @@ export function CardEditPage() {
   const [campaignId, setCampaignId] = useState<string>(paramCampaignId ?? '');
   const [ruleset, setRuleset] = useState<Ruleset | 'any'>(defaultRuleset);
   const [summary, setSummary] = useState('');
-  const [bodyText, setBodyText] = useState('');
+  const [bodyDoc, setBodyDoc] = useState<RichTextDoc>(() => createEmptyDoc());
   const [cardData, setCardData] = useState<Card['data']>(() =>
     createDefaultCardData(initialType),
   );
@@ -70,7 +70,7 @@ export function CardEditPage() {
       setCampaignId(existingCard.campaignId ?? '');
       setRuleset(existingCard.ruleset);
       setSummary(existingCard.summary ?? '');
-      setBodyText(extractPlainTextFromRichDoc(existingCard.body));
+      setBodyDoc(existingCard.body ?? createEmptyDoc());
       setCardData(structuredClone(existingCard.data));
       setInitializedFor(existingCard.id);
     }
@@ -130,7 +130,7 @@ export function CardEditPage() {
         rulePackId: effectiveScope === 'global' ? 'homebrew' : null,
         isSystem: false,
         summary,
-        body: createEmptyDoc(bodyText),
+        body: bodyDoc,
         data: cardData,
       } as Omit<Card, 'id' | 'plainText' | 'createdAt' | 'updatedAt'>;
 
@@ -343,17 +343,19 @@ export function CardEditPage() {
           />
         </section>
 
-        {/* Volný popis */}
+        {/* Volný popis s podporou @pilulek */}
         <section className="space-y-2 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900">
           <div className="text-xs font-bold uppercase tracking-wider text-stone-400">
-            Volný popis &amp; Poznámky
+            Volný popis &amp; Poznámky (podporuje @odkazy na jiné karty)
           </div>
-          <textarea
-            rows={6}
-            value={bodyText}
-            onChange={(e) => setBodyText(e.target.value)}
-            placeholder="Podrobný popis, pravidlo, poznámky pro DM…"
-            className={INPUT_CLASS}
+          <RichTextEditor
+            key={initializedFor ?? 'new-card'}
+            compact
+            content={bodyDoc}
+            campaignId={scope === 'campaign' ? campaignId : null}
+            campaignRuleset={ruleset === 'any' ? defaultRuleset : ruleset}
+            placeholder="Podrobný popis, pravidlo, poznámky pro DM… Použij @ pro odkaz na jinou kartu."
+            onChange={(next) => setBodyDoc(next)}
           />
         </section>
 

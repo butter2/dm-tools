@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   EyeOff,
@@ -38,6 +38,7 @@ import {
 } from './cardMeta';
 import { CardTypeIcon } from './CardTypeIcon';
 import { CombatEffectBadges } from './CombatEffectView';
+import { RichTextViewer } from '../editor/RichTextViewer';
 
 interface CardRendererProps {
   card: Card;
@@ -1071,8 +1072,11 @@ export function CardRenderer({
   compact = false,
   onCardLinkClick,
 }: CardRendererProps) {
+  const navigate = useNavigate();
   const meta = CARD_TYPE_META[card.type];
   const bodyText = extractPlainTextFromRichDoc(card.body);
+  const handleCardLink =
+    onCardLinkClick ?? ((targetId: string) => navigate(`/cards/${targetId}`));
   const monsterVariant =
     card.type === 'creature' &&
     !hasRoleplayContent(card.data.roleplay) &&
@@ -1151,7 +1155,7 @@ export function CardRenderer({
         </div>
       )}
 
-      {/* Volný text / popis */}
+      {/* Volný text / popis (s křížovými @pilulkami) */}
       {bodyText && (
         <section className="space-y-1.5 border-t border-stone-200 pt-4 dark:border-stone-800">
           {!compact && (
@@ -1159,9 +1163,11 @@ export function CardRenderer({
               Popis &amp; Poznámky
             </h3>
           )}
-          <div className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700 dark:text-stone-300">
-            {bodyText}
-          </div>
+          <RichTextViewer
+            content={card.body}
+            className="text-sm leading-relaxed text-stone-700 dark:text-stone-300"
+            onCardClick={handleCardLink}
+          />
         </section>
       )}
 

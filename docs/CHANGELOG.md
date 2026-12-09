@@ -4,6 +4,26 @@ Průběžný záznam postupu vývoje aplikace podle milníků definovaných v [0
 
 ---
 
+## [Milník 3] — TipTap WYSIWYG editor, `@pilulky` & křížové odkazy (2026-12-09)
+
+### Přidáno
+- **Vlastní TipTap v3 uzly (`src/components/editor/extensions/`):**
+  - `CardMention` + `CardMentionNodeView`: Inline atomické barevné `@pilulky` uložené jako `{ cardId, cardType, fallbackLabel }`. Živě čtou aktuální název a typ karty z Dexie (přejmenování karty se projeví všude okamžitě; smazaná karta se decentně přeškrtne).
+  - `ReadAloudBlock`: Vizuálně odlišený blok „Popis pro hráče (Read-aloud)“.
+  - `DmSecretBlock`: Vizuálně odlišený blok „DM poznámka“.
+- **`@` našeptávač karet & rychlé zakládání za běhu (`CardMentionPopup.tsx`, `QuickCreateCardModal.tsx`):**
+  - Při psaní `@` vyskočí u kurzoru prohledávatelné menu (bez diakritiky přes názvy i aliasy, s předností pro karty aktuální kampaně a její edici) s ovládáním klávesnicí (`↑/↓/Enter/Tab/Esc`) i myší.
+  - Poslední položkou je vždy **`+ Vytvořit novou kartu „…“`**, která přes rychlý modal založí novou kartu a rovnou vloží `@pilulku` do textu bez přerušení psaní.
+- **`RichTextEditor` & `RichTextViewer` (`src/components/editor/`, `src/index.css`):**
+  - Formátovací lišta ve stylu Google Docs (`H1–H3`, tučné/kurzíva/přeškrtnuté, odrážky, číslovaný seznam, checklisty, `Read-aloud`, `DM poznámka`, oddělovač, tlačítko `@ Vložit kartu`, Undo/Redo).
+  - Čtecí `RichTextViewer` (`editable: false` — na tabletu nevyskakuje klávesnice) s klikacími `@pilulkami` a **interaktivním odškrtáváním checkboxů přímo v Play režimu** s automatickým uložením.
+- **Integrace do obrazovek:**
+  - `SessionEditPage`: Plný TipTap editor s debounced autosavem (800 ms), `Ctrl+S` a automatickou extrakcí `plainText` pro fulltextové hledání.
+  - `SessionPlayPage`: Čisté čtecí vykreslení scénáře s podporou odškrtávání checkboxů a klikání na `@pilulky`.
+  - `CardEditPage` & `CardRenderer`: Kompaktní TipTap editor a viewer pro volný popis karet — **křížové `@pilulky` tak fungují i přímo v popisech karet**.
+
+---
+
 ## [Milník 2.7] — Jednotný bojový efekt (`CombatEffect`) pro Itemy, Spelly i Schopnosti + Kondice (2026-12-09)
 
 ### Změněno & Přidáno
