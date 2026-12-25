@@ -66,9 +66,6 @@ export function inferOriginFromPathname(pathname: string): ReturnOrigin {
   if (pathname === '/cards') {
     return { pathname: '/cards', label: 'Zpět na seznam karet', canGoBack: true };
   }
-  if (pathname === '/settings') {
-    return { pathname: '/settings', label: 'Zpět do nastavení', canGoBack: true };
-  }
   if (/^\/campaigns\/[^/]+$/.test(pathname)) {
     return { pathname, label: 'Zpět do kampaně', canGoBack: true };
   }

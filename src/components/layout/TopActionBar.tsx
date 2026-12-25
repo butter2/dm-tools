@@ -176,15 +176,6 @@ export function TopActionBar() {
               </span>
             </>
           )}
-
-          {pathname === '/settings' && (
-            <>
-              <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
-              <span className="truncate font-medium text-stone-900 dark:text-stone-100">
-                Nastavení
-              </span>
-            </>
-          )}
         </nav>
       </div>
 

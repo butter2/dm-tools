@@ -7,7 +7,6 @@ import { SessionEditPage } from './pages/SessionEditPage';
 import { CardsPage } from './pages/CardsPage';
 import { CardDetailPage } from './pages/CardDetailPage';
 import { CardEditPage } from './pages/CardEditPage';
-import { SettingsPage } from './pages/SettingsPage';
 
 export function App() {
   return (
@@ -22,7 +21,6 @@ export function App() {
           <Route path="/cards/new" element={<CardEditPage />} />
           <Route path="/cards/:cardId" element={<CardDetailPage />} />
           <Route path="/cards/:cardId/edit" element={<CardEditPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

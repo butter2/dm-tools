@@ -9,6 +9,7 @@ import { TopActionBar } from './TopActionBar';
 import { NavDrawer } from './NavDrawer';
 import { CommandSearchModal } from '../search/CommandSearchModal';
 import { DmScreenOverlay } from '../dm-screen/DmScreenOverlay';
+import { SettingsModal } from '../settings/SettingsModal';
 
 export function AppShell() {
   useThemeSync();
@@ -72,6 +73,7 @@ export function AppShell() {
 
       <CommandSearchModal />
       <DmScreenOverlay />
+      <SettingsModal />
     </div>
   );
 }

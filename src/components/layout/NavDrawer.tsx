@@ -11,12 +11,12 @@ import { useUiStore } from '../../store/useUiStore';
 const NAV_ITEMS = [
   { to: '/', label: 'Kampaně & Oneshots', icon: ScrollText, end: true },
   { to: '/cards', label: 'Karty & Pravidla', icon: Layers, end: false },
-  { to: '/settings', label: 'Nastavení', icon: Settings, end: true },
 ];
 
 export function NavDrawer() {
   const navOpen = useUiStore((s) => s.navOpen);
   const setNavOpen = useUiStore((s) => s.setNavOpen);
+  const setSettingsOpen = useUiStore((s) => s.setSettingsOpen);
 
   if (!navOpen) return null;
 
@@ -64,6 +64,18 @@ export function NavDrawer() {
               <span>{label}</span>
             </NavLink>
           ))}
+
+          <button
+            type="button"
+            onClick={() => {
+              setNavOpen(false);
+              setSettingsOpen(true);
+            }}
+            className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-stone-700 transition hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
+          >
+            <Settings className="h-4 w-4 shrink-0" />
+            <span>Nastavení</span>
+          </button>
         </nav>
 
         <div className="border-t border-stone-200 p-4 text-xs text-stone-500 dark:border-stone-800 dark:text-stone-400">
