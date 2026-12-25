@@ -3,6 +3,7 @@ import type {
   Campaign,
   Card,
   DmScreenPin,
+  MediaAsset,
   RulePack,
   Session,
   SessionRuntimeState,
@@ -15,6 +16,7 @@ export class DmToolsDatabase extends Dexie {
   cards!: EntityTable<Card, 'id'>;
   rulePacks!: EntityTable<RulePack, 'id'>;
   dmScreenPins!: EntityTable<DmScreenPin, 'id'>;
+  media!: EntityTable<MediaAsset, 'id'>;
 
   constructor() {
     super('dm-tools');
@@ -26,6 +28,17 @@ export class DmToolsDatabase extends Dexie {
         'id, type, scope, campaignId, ruleset, rulePackId, title, *tags, *aliases, updatedAt',
       rulePacks: 'id, ruleset',
       dmScreenPins: 'id, cardId, order',
+    });
+
+    this.version(2).stores({
+      campaigns: 'id, kind, ruleset, updatedAt',
+      sessions: 'id, campaignId, order, updatedAt',
+      sessionRuntime: 'sessionId, updatedAt',
+      cards:
+        'id, type, scope, campaignId, ruleset, rulePackId, title, *tags, *aliases, updatedAt',
+      rulePacks: 'id, ruleset',
+      dmScreenPins: 'id, cardId, order',
+      media: 'id, createdAt',
     });
   }
 }

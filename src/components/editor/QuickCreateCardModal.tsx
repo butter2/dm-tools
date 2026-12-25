@@ -117,7 +117,7 @@ export function QuickCreateCardModal({
             </div>
 
             {type === 'note' && (
-              <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+              <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                 {NOTE_SUBTYPES.map((st) => {
                   const stMeta = NOTE_SUBTYPE_META[st];
                   const active = noteSubtype === st;

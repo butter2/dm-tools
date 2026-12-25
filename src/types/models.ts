@@ -256,7 +256,7 @@ export interface RuleData {
   };
 }
 
-export type NoteSubtype = 'note' | 'speech' | 'lore';
+export type NoteSubtype = 'note' | 'speech' | 'lore' | 'image';
 
 export interface NoteData {
   subtype?: NoteSubtype;
@@ -283,6 +283,8 @@ export interface BaseCard {
   isSystem?: boolean;
   /** Skryje dílčí SRD schopnosti monster z hlavního katalogu a @ našeptávače */
   hiddenInCatalog?: boolean;
+  /** Reference na hlavní obrázek karty v tabulce `media` */
+  imageId?: string;
   summary?: string;
   body: RichTextDoc;
   plainText: string;
@@ -323,6 +325,18 @@ export interface AppSettings {
   defaultRuleset: Ruleset;
 }
 
+export interface MediaAsset {
+  id: string;
+  /** Komprimovaný obrázek jako data URL (WebP / JPEG) */
+  dataUrl: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  fileName?: string;
+  createdAt: string;
+}
+
 export interface BackupFile {
   schemaVersion: 4;
   exportedAt: string;
@@ -335,5 +349,6 @@ export interface BackupFile {
   cards: Card[];
   dmScreenPins: DmScreenPin[];
   rulePacks?: RulePack[];
+  media?: MediaAsset[];
   settings?: AppSettings;
 }

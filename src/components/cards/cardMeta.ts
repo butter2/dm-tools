@@ -124,7 +124,7 @@ export const CARD_TYPE_META: Record<CardType, CardTypeMeta> = {
   },
 };
 
-export const NOTE_SUBTYPES: NoteSubtype[] = ['note', 'speech', 'lore'];
+export const NOTE_SUBTYPES: NoteSubtype[] = ['note', 'speech', 'lore', 'image'];
 
 export const NOTE_SUBTYPE_META: Record<
   NoteSubtype,
@@ -158,6 +158,14 @@ export const NOTE_SUBTYPE_META: Record<
       'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300',
     pillClass:
       'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-200 dark:border-indigo-800/70',
+  },
+  image: {
+    label: 'Obrázek / Mapa',
+    description: 'Samostatná mapa, půdorys či handout připojený k jiné kartě',
+    badgeClass:
+      'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300',
+    pillClass:
+      'bg-cyan-50 text-cyan-800 border-cyan-200 hover:bg-cyan-100 dark:bg-cyan-950/60 dark:text-cyan-200 dark:border-cyan-800/70',
   },
 };
 

@@ -1,4 +1,5 @@
 import { db } from './database';
+import { deleteMediaIfUnused } from './mediaService';
 import { buildCardPlainText } from '../components/cards/cardMeta';
 import type { Card } from '../types/models';
 
@@ -77,6 +78,61 @@ export async function deleteCard(id: string): Promise<void> {
       await db.campaigns.update(existing.campaignId, {
         updatedAt: new Date().toISOString(),
       });
+    }
+  });
+
+  if (existing.imageId) {
+    await deleteMediaIfUnused(existing.imageId, id);
+  }
+}
+
+/**
+ * Synchronizuje vazby karet typu Poznámka (podtyp `image`) na cílovou kartu.
+ * Zdroj pravdy zůstává `imageCard.data.relatedCardIds`, takže změna z cílové karty
+ * i ze samotné karty obrázku pracuje se stejnými daty bez duplicity.
+ */
+export async function syncAttachedImageCards(
+  targetCardId: string,
+  previousImageCardIds: string[],
+  nextImageCardIds: string[],
+): Promise<void> {
+  const prevSet = new Set(previousImageCardIds);
+  const nextSet = new Set(nextImageCardIds);
+
+  const toAdd = nextImageCardIds.filter((id) => !prevSet.has(id));
+  const toRemove = previousImageCardIds.filter((id) => !nextSet.has(id));
+  const affectedIds = [...toAdd, ...toRemove];
+  if (affectedIds.length === 0) return;
+
+  const now = new Date().toISOString();
+  await db.transaction('rw', [db.cards], async () => {
+    const cards = await db.cards.bulkGet(affectedIds);
+    const updated: Card[] = [];
+
+    for (const card of cards) {
+      if (!card || card.type !== 'note') continue;
+      const current = card.data.relatedCardIds ?? [];
+      let nextRelated: string[];
+      if (nextSet.has(card.id)) {
+        nextRelated = current.includes(targetCardId)
+          ? current
+          : [...current, targetCardId];
+      } else {
+        nextRelated = current.filter((id) => id !== targetCardId);
+      }
+
+      updated.push({
+        ...card,
+        data: {
+          ...card.data,
+          relatedCardIds: nextRelated,
+        },
+        updatedAt: now,
+      });
+    }
+
+    if (updated.length > 0) {
+      await db.cards.bulkPut(updated);
     }
   });
 }

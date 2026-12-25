@@ -1,20 +1,28 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  Check,
+  Loader2,
   Pencil,
   Plus,
   ScrollText,
   Sparkles,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { db } from '../db/database';
+import {
+  parseAndValidateBackup,
+  type ParsedBackupPreview,
+} from '../db/backupService';
 import {
   createCampaign,
   deleteCampaign,
   updateCampaign,
 } from '../db/repositories';
+import { ImportBackupModal } from '../components/backup/ImportBackupModal';
 import { confirmDialog } from '../store/useConfirmStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import type { Campaign, Ruleset } from '../types/models';
@@ -214,6 +222,14 @@ function CampaignFormModal({ initial, onClose }: CampaignModalProps) {
 export function CampaignsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Campaign | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [parsingImport, setParsingImport] = useState(false);
+  const [importPreview, setImportPreview] =
+    useState<ParsedBackupPreview | null>(null);
+  const [importNotice, setImportNotice] = useState<{
+    kind: 'ok' | 'error';
+    text: string;
+  } | null>(null);
 
   const data = useLiveQuery(async () => {
     const [campaigns, sessions] = await Promise.all([
@@ -229,6 +245,29 @@ export function CampaignsPage() {
     return { campaigns, sessionCounts };
   }, []);
 
+  const handleSelectImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setParsingImport(true);
+    setImportNotice(null);
+    try {
+      const preview = await parseAndValidateBackup(file);
+      setImportPreview(preview);
+    } catch (err) {
+      setImportNotice({
+        kind: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Soubor zálohy se nepodařilo načíst.',
+      });
+    } finally {
+      setParsingImport(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -241,18 +280,67 @@ export function CampaignsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setEditing(null);
-            setModalOpen(true);
-          }}
-          className="flex h-11 items-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700 active:bg-amber-800"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Nová kampaň / oneshot</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,.dmtools.json,application/json"
+            onChange={(e) => void handleSelectImportFile(e)}
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            disabled={parsingImport}
+            onClick={() => fileInputRef.current?.click()}
+            title="Importovat kampaň nebo zálohu ze souboru .dmtools.json"
+            className="flex h-11 items-center gap-2 rounded-xl border border-stone-200 bg-white px-3.5 text-sm font-medium text-stone-700 shadow-xs transition hover:bg-stone-50 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+          >
+            {parsingImport ? (
+              <Loader2 className="h-4 w-4 animate-spin text-amber-600" />
+            ) : (
+              <Upload className="h-4 w-4 text-amber-600" />
+            )}
+            <span>Import</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setModalOpen(true);
+            }}
+            className="flex h-11 items-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700 active:bg-amber-800"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Nová kampaň / oneshot</span>
+          </button>
+        </div>
       </div>
+
+      {importNotice && (
+        <div
+          className={`mt-4 flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+            importNotice.kind === 'ok'
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+              : 'border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {importNotice.kind === 'ok' && (
+              <Check className="h-4 w-4 shrink-0" />
+            )}
+            <span>{importNotice.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setImportNotice(null)}
+            className="rounded p-0.5 hover:bg-black/5 dark:hover:bg-white/10"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {data && data.campaigns.length === 0 && (
         <div className="mt-10 rounded-2xl border border-dashed border-stone-300 bg-white/60 p-10 text-center dark:border-stone-700 dark:bg-stone-900/40">
@@ -360,6 +448,26 @@ export function CampaignsPage() {
           onClose={() => {
             setModalOpen(false);
             setEditing(null);
+          }}
+        />
+      )}
+
+      {importPreview && (
+        <ImportBackupModal
+          preview={importPreview}
+          onClose={() => setImportPreview(null)}
+          onImported={(result, mode) => {
+            const modeLabel =
+              mode === 'replace' ? 'nahrazeno ze zálohy' : 'sloučeno ze zálohy';
+            setImportPreview(null);
+            setImportNotice({
+              kind: 'ok',
+              text: `Import dokončen (${modeLabel}): ${result.campaignsImported} kampaní, ${result.sessionsImported} sessions, ${result.cardsImported} karet${
+                result.mediaImported > 0
+                  ? `, ${result.mediaImported} obrázků`
+                  : ''
+              }.`,
+            });
           }}
         />
       )}

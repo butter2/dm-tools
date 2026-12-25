@@ -7,6 +7,7 @@ import type {
   Campaign,
   Card,
   DmScreenPin,
+  MediaAsset,
   RichTextDoc,
   RulePack,
   Session,
@@ -33,6 +34,8 @@ export interface ParsedBackupPreview {
   systemCardsCount: number;
   dmScreenPinsCount: number;
   rulePacksCount: number;
+  mediaCount: number;
+  mediaTotalBytes: number;
   hasSettings: boolean;
   backup: BackupFile;
 }
@@ -49,6 +52,7 @@ export interface ImportBackupResult {
   cardsImported: number;
   dmScreenPinsImported: number;
   rulePacksImported: number;
+  mediaImported: number;
   settingsImported: boolean;
 }
 
@@ -96,11 +100,17 @@ function collectMentionedCardIds(doc: RichTextDoc | undefined, target: Set<strin
   if (!doc || typeof doc !== 'object') return;
   const node = doc as {
     type?: unknown;
-    attrs?: { id?: unknown };
+    attrs?: { cardId?: unknown; id?: unknown };
     content?: unknown[];
   };
-  if (node.type === 'cardMention' && typeof node.attrs?.id === 'string') {
-    target.add(node.attrs.id);
+  if (node.type === 'cardMention') {
+    const cid =
+      typeof node.attrs?.cardId === 'string'
+        ? node.attrs.cardId
+        : typeof node.attrs?.id === 'string'
+          ? node.attrs.id
+          : null;
+    if (cid) target.add(cid);
   }
   if (Array.isArray(node.content)) {
     for (const child of node.content) {
@@ -112,7 +122,7 @@ function collectMentionedCardIds(doc: RichTextDoc | undefined, target: Set<strin
 }
 
 /**
- * Vytáhne všechny navázané karty z objektu karty (creature linky + @pilulky v popisu).
+ * Vytáhne všechny navázané karty z objektu karty (creature/location/note linky + @pilulky v popisu).
  */
 function collectCardDependencies(card: Card, target: Set<string>): void {
   collectMentionedCardIds(card.body, target);
@@ -127,7 +137,23 @@ function collectCardDependencies(card: Card, target: Set<string>): void {
   } else if (card.type === 'location') {
     for (const id of card.data.creatureCardIds ?? []) target.add(id);
     for (const id of card.data.itemCardIds ?? []) target.add(id);
+  } else if (card.type === 'note') {
+    if (card.data.speakerCardId) target.add(card.data.speakerCardId);
+    for (const id of card.data.relatedCardIds ?? []) target.add(id);
   }
+}
+
+/**
+ * Načte z DB pouze ty media záznamy, na které odkazují exportované karty.
+ */
+async function collectMediaForCards(cards: Card[]): Promise<MediaAsset[]> {
+  const mediaIds = new Set<string>();
+  for (const c of cards) {
+    if (c.imageId) mediaIds.add(c.imageId);
+  }
+  if (mediaIds.size === 0) return [];
+  const fetched = await db.media.bulkGet(Array.from(mediaIds));
+  return fetched.filter((m): m is MediaAsset => Boolean(m));
 }
 
 function readCurrentSettings(): AppSettings {
@@ -164,6 +190,7 @@ export async function createFullBackup(options?: {
   const cards = includeSystemCards
     ? allCards
     : allCards.filter((c) => !c.isSystem);
+  const media = await collectMediaForCards(cards);
 
   return {
     schemaVersion: 4,
@@ -177,6 +204,7 @@ export async function createFullBackup(options?: {
     cards,
     dmScreenPins,
     rulePacks: includeSystemCards ? rulePacks : [],
+    media,
     settings: includeSettings ? readCurrentSettings() : undefined,
   };
 }
@@ -239,6 +267,9 @@ export async function createCampaignBackup(
     frontier = Array.from(nextIds).filter((id) => !checked.has(id));
   }
 
+  const exportedCards = Array.from(cardMap.values());
+  const media = await collectMediaForCards(exportedCards);
+
   const backup: BackupFile = {
     schemaVersion: 4,
     exportedAt: new Date().toISOString(),
@@ -248,9 +279,10 @@ export async function createCampaignBackup(
     campaigns: [campaign],
     sessions,
     sessionRuntime,
-    cards: Array.from(cardMap.values()),
+    cards: exportedCards,
     dmScreenPins: [],
     rulePacks: [],
+    media,
   };
 
   return { backup, campaign };
@@ -354,6 +386,9 @@ export async function parseAndValidateBackup(
   const rulePacks = Array.isArray(parsed.rulePacks)
     ? (parsed.rulePacks as RulePack[])
     : [];
+  const media = Array.isArray(parsed.media)
+    ? (parsed.media as MediaAsset[])
+    : [];
 
   // Základní integrita položek
   for (const c of campaigns) {
@@ -376,6 +411,16 @@ export async function parseAndValidateBackup(
       throw new Error('Záloha obsahuje poškozený záznam karty.');
     }
   }
+  for (const m of media) {
+    if (
+      !isObjectRecord(m) ||
+      typeof m.id !== 'string' ||
+      typeof m.dataUrl !== 'string' ||
+      typeof m.mimeType !== 'string'
+    ) {
+      throw new Error('Záloha obsahuje poškozený záznam obrázku.');
+    }
+  }
 
   const settings = isObjectRecord(parsed.settings)
     ? (parsed.settings as unknown as AppSettings)
@@ -389,6 +434,11 @@ export async function parseAndValidateBackup(
   const systemCardsCount = cards.filter((c) => Boolean(c.isSystem)).length;
   const customCardsCount = cards.length - systemCardsCount;
   const visibleCardsCount = cards.filter((c) => !c.hiddenInCatalog).length;
+
+  const mediaTotalBytes = media.reduce(
+    (sum, m) => sum + (typeof m.sizeBytes === 'number' ? m.sizeBytes : 0),
+    0,
+  );
 
   const backup: BackupFile = {
     schemaVersion: 4,
@@ -405,6 +455,7 @@ export async function parseAndValidateBackup(
     cards,
     dmScreenPins,
     rulePacks,
+    media,
     settings,
   };
 
@@ -424,6 +475,8 @@ export async function parseAndValidateBackup(
     systemCardsCount,
     dmScreenPinsCount: dmScreenPins.length,
     rulePacksCount: rulePacks.length,
+    mediaCount: media.length,
+    mediaTotalBytes,
     hasSettings: Boolean(settings),
     backup,
   };
@@ -452,6 +505,7 @@ export async function importBackup(
       db.cards,
       db.rulePacks,
       db.dmScreenPins,
+      db.media,
     ],
     async () => {
       if (mode === 'replace') {
@@ -462,6 +516,7 @@ export async function importBackup(
           db.cards.clear(),
           db.rulePacks.clear(),
           db.dmScreenPins.clear(),
+          db.media.clear(),
         ]);
       }
 
@@ -479,6 +534,9 @@ export async function importBackup(
       }
       if (backup.rulePacks && backup.rulePacks.length > 0) {
         await db.rulePacks.bulkPut(backup.rulePacks);
+      }
+      if (backup.media && backup.media.length > 0) {
+        await db.media.bulkPut(backup.media);
       }
       if (shouldImportPins && backup.dmScreenPins.length > 0) {
         if (mode === 'replace') {
@@ -516,6 +574,7 @@ export async function importBackup(
     cardsImported: backup.cards.length,
     dmScreenPinsImported: shouldImportPins ? backup.dmScreenPins.length : 0,
     rulePacksImported: backup.rulePacks?.length ?? 0,
+    mediaImported: backup.media?.length ?? 0,
     settingsImported: shouldImportSettings,
   };
 }

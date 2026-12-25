@@ -3,7 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   BookText,
   EyeOff,
+  Image as ImageIcon,
   Link2,
+  Maximize2,
   MessageSquareQuote,
   Quote,
   ScrollText,
@@ -13,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { db } from '../../db/database';
+import { openImageLightbox } from '../../store/useLightboxStore';
 import {
   computeSpellcastingStats,
   formatSigned,
@@ -26,6 +29,7 @@ import type {
   CreatureData,
   ItemData,
   LocationData,
+  MediaAsset,
   NoteData,
   RuleData,
   SpellData,
@@ -1105,6 +1109,27 @@ function NoteBlock({
     );
   }
 
+  if (subtype === 'image') {
+    const hasRelated = (data.relatedCardIds?.length ?? 0) > 0;
+    if (!data.category && !hasRelated) return null;
+    return (
+      <div className="space-y-4">
+        {data.category && (
+          <div className="inline-flex rounded-lg bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-200">
+            {data.category}
+          </div>
+        )}
+        {hasRelated && (
+          <LinkedCardsGroup
+            title="Patří k"
+            cardIds={data.relatedCardIds}
+            onCardLinkClick={onCardLinkClick}
+          />
+        )}
+      </div>
+    );
+  }
+
   if (!data.category) return null;
   return (
     <div className="inline-flex rounded-lg bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-200">
@@ -1124,6 +1149,7 @@ function BacklinksSection({
     const all = await db.cards.toArray();
     const speeches: Card[] = [];
     const lores: Card[] = [];
+    const images: Card[] = [];
     const others: Card[] = [];
 
     for (const other of all) {
@@ -1137,6 +1163,10 @@ function BacklinksSection({
         }
         if (st === 'lore' && other.data.relatedCardIds?.includes(cardId)) {
           lores.push(other);
+          continue;
+        }
+        if (st === 'image' && other.data.relatedCardIds?.includes(cardId)) {
+          images.push(other);
           continue;
         }
         if (
@@ -1171,13 +1201,25 @@ function BacklinksSection({
       }
     }
 
-    return { speeches, lores, others };
+    const imageMediaMap = new Map<string, MediaAsset>();
+    const imageMediaIds = images
+      .map((c) => c.imageId)
+      .filter((id): id is string => Boolean(id));
+    if (imageMediaIds.length > 0) {
+      const fetchedMedia = await db.media.bulkGet(imageMediaIds);
+      for (const m of fetchedMedia) {
+        if (m) imageMediaMap.set(m.id, m);
+      }
+    }
+
+    return { speeches, lores, images, imageMediaMap, others };
   }, [cardId]);
 
   if (
     !grouped ||
     (grouped.speeches.length === 0 &&
       grouped.lores.length === 0 &&
+      grouped.images.length === 0 &&
       grouped.others.length === 0)
   ) {
     return null;
@@ -1185,6 +1227,76 @@ function BacklinksSection({
 
   return (
     <div className="space-y-4">
+      {grouped.images.length > 0 && (
+        <section className="space-y-2.5 border-t border-stone-200 pt-4 dark:border-stone-800">
+          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
+            <ImageIcon className="h-3.5 w-3.5" />
+            <span>Obrázky &amp; Mapy ({grouped.images.length})</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {grouped.images.map((imgCard) => {
+              const media = imgCard.imageId
+                ? grouped.imageMediaMap.get(imgCard.imageId)
+                : undefined;
+              const category =
+                imgCard.type === 'note' ? imgCard.data.category : undefined;
+              return (
+                <div
+                  key={imgCard.id}
+                  className="group overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs transition hover:border-cyan-400/80 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-cyan-600/70"
+                >
+                  {media ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openImageLightbox({
+                          src: media.dataUrl,
+                          title: imgCard.title,
+                          subtitle: category
+                            ? `${category} · ${media.width} × ${media.height} px`
+                            : `${media.width} × ${media.height} px`,
+                        })
+                      }
+                      className="relative block aspect-[4/3] w-full overflow-hidden bg-stone-100 dark:bg-stone-950"
+                    >
+                      <img
+                        src={media.dataUrl}
+                        alt={imgCard.title}
+                        className="h-full w-full object-cover transition group-hover:scale-[1.03]"
+                      />
+                      <span className="absolute right-1.5 bottom-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-stone-950/70 text-white opacity-80 transition group-hover:opacity-100">
+                        <Maximize2 className="h-3.5 w-3.5" />
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onCardLinkClick?.(imgCard.id)}
+                      className="flex aspect-[4/3] w-full items-center justify-center bg-stone-100 text-stone-400 dark:bg-stone-950"
+                    >
+                      <ImageIcon className="h-6 w-6" />
+                    </button>
+                  )}
+
+                  <div className="flex items-center justify-between gap-1.5 px-2.5 py-2">
+                    <CardTitleLink
+                      card={imgCard}
+                      onCardLinkClick={onCardLinkClick}
+                      className="truncate text-xs font-semibold text-stone-800 hover:text-cyan-700 hover:underline dark:text-stone-200 dark:hover:text-cyan-400"
+                    />
+                    {category && (
+                      <span className="shrink-0 rounded bg-cyan-50 px-1.5 py-0.5 text-[10px] font-medium text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-300">
+                        {category}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {grouped.speeches.length > 0 && (
         <section className="space-y-2 border-t border-stone-200 pt-4 dark:border-stone-800">
           <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
@@ -1276,6 +1388,10 @@ export function CardRenderer({
     ? NOTE_SUBTYPE_META[noteSubtype].label
     : meta.label;
   const isSpeech = noteSubtype === 'speech';
+  const cardImage = useLiveQuery(
+    () => (card.imageId ? db.media.get(card.imageId) : undefined),
+    [card.imageId],
+  );
 
   return (
     <div className={compact ? 'space-y-3' : 'space-y-5'}>
@@ -1334,6 +1450,32 @@ export function CardRenderer({
         <p className="rounded-xl bg-stone-50 px-3.5 py-2.5 text-sm font-medium text-stone-700 dark:bg-stone-800/60 dark:text-stone-200">
           {card.summary}
         </p>
+      )}
+
+      {cardImage && (
+        <button
+          type="button"
+          onClick={() =>
+            openImageLightbox({
+              src: cardImage.dataUrl,
+              title: card.title,
+              subtitle: `${cardImage.width} × ${cardImage.height} px`,
+            })
+          }
+          className="group relative block w-full overflow-hidden rounded-xl border border-stone-200 bg-stone-100/80 text-left dark:border-stone-800 dark:bg-stone-950/60"
+        >
+          <img
+            src={cardImage.dataUrl}
+            alt={card.title}
+            className={`mx-auto w-full object-contain transition group-hover:scale-[1.01] ${
+              compact ? 'max-h-56' : 'max-h-96'
+            }`}
+          />
+          <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-lg bg-stone-950/70 px-2 py-1 text-[11px] font-semibold text-white opacity-85 transition group-hover:opacity-100">
+            <Maximize2 className="h-3 w-3" />
+            <span>Zvětšit</span>
+          </span>
+        </button>
       )}
 
       {/* Typově specifická sekce */}

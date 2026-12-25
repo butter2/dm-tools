@@ -11,6 +11,7 @@ import { CommandSearchModal } from '../search/CommandSearchModal';
 import { DmScreenOverlay } from '../dm-screen/DmScreenOverlay';
 import { SettingsModal } from '../settings/SettingsModal';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { ImageLightbox } from '../ui/ImageLightbox';
 
 export function AppShell() {
   useThemeSync();
@@ -76,6 +77,7 @@ export function AppShell() {
       <DmScreenOverlay />
       <SettingsModal />
       <ConfirmDialog />
+      <ImageLightbox />
     </div>
   );
 }

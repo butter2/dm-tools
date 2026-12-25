@@ -1,4 +1,5 @@
 import { db } from './database';
+import { cleanupUnusedMedia } from './mediaService';
 import type { Campaign, RichTextDoc, Ruleset, Session } from '../types/models';
 
 export function createEmptyDoc(initialText = ''): RichTextDoc {
@@ -81,15 +82,21 @@ export async function updateCampaign(
 }
 
 export async function deleteCampaign(id: string): Promise<void> {
+  const removedMediaIds: string[] = [];
+
   await db.transaction(
     'rw',
     [db.campaigns, db.sessions, db.sessionRuntime, db.cards],
     async () => {
-      const campaignSessions = await db.sessions
-        .where('campaignId')
-        .equals(id)
-        .toArray();
+      const [campaignSessions, campaignCards] = await Promise.all([
+        db.sessions.where('campaignId').equals(id).toArray(),
+        db.cards.where('campaignId').equals(id).toArray(),
+      ]);
       const sessionIds = campaignSessions.map((s) => s.id);
+
+      for (const c of campaignCards) {
+        if (c.imageId) removedMediaIds.push(c.imageId);
+      }
 
       if (sessionIds.length > 0) {
         await db.sessionRuntime.bulkDelete(sessionIds);
@@ -100,6 +107,10 @@ export async function deleteCampaign(id: string): Promise<void> {
       await db.campaigns.delete(id);
     },
   );
+
+  if (removedMediaIds.length > 0) {
+    await cleanupUnusedMedia(removedMediaIds);
+  }
 }
 
 export async function createSession(input: {

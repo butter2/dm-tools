@@ -1262,7 +1262,7 @@ function NoteFormFields({
     <div className="space-y-4">
       <div>
         <label className={LABEL_CLASS}>Typ poznámky</label>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {NOTE_SUBTYPES.map((st) => {
             const meta = NOTE_SUBTYPE_META[st];
             const active = subtype === st;
@@ -1360,6 +1360,39 @@ function NoteFormFields({
               className={INPUT_CLASS}
             />
           </div>
+        </div>
+      )}
+
+      {subtype === 'image' && (
+        <div className="space-y-4 border-t border-stone-200 pt-4 dark:border-stone-800">
+          <CardLinkPicker
+            label="Patří k / Související karty (lokace, NPC, itemy, lore…)"
+            targetType={['location', 'creature', 'item', 'note']}
+            multiple
+            excludeCardId={currentCardId}
+            selectedIds={data.relatedCardIds ?? []}
+            onChange={(ids) => onChange({ ...data, relatedCardIds: ids })}
+            placeholder="Připoj lokaci, NPC, item nebo jinou kartu…"
+            emptyHint="Žádná odpovídající karta nenalezena."
+          />
+
+          <div>
+            <label className={LABEL_CLASS}>Typ obrázku (volitelné)</label>
+            <input
+              type="text"
+              value={data.category ?? ''}
+              onChange={(e) => onChange({ ...data, category: e.target.value })}
+              placeholder="Mapa, Půdorys, Handout, Ilustrace, Portrét…"
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <p className="text-xs text-stone-500 dark:text-stone-400">
+            Samotný obrázek nahraj výše v poli <strong>Obrázek karty</strong>{' '}
+            (nebo vlož přes <code>Ctrl+V</code>). Na připojených kartách se
+            automaticky zobrazí jako klikací náhled v sekci{' '}
+            <strong>Obrázky &amp; Mapy</strong>.
+          </p>
         </div>
       )}
 

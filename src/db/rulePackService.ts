@@ -122,6 +122,7 @@ export async function hardResetDatabase(): Promise<void> {
       db.cards,
       db.rulePacks,
       db.dmScreenPins,
+      db.media,
     ],
     async () => {
       await Promise.all([
@@ -131,6 +132,7 @@ export async function hardResetDatabase(): Promise<void> {
         db.cards.clear(),
         db.rulePacks.clear(),
         db.dmScreenPins.clear(),
+        db.media.clear(),
       ]);
     },
   );

@@ -2,6 +2,7 @@ import {
   BookOpen,
   BookText,
   Gem,
+  Image as ImageIcon,
   MapPin,
   MessageSquareQuote,
   Skull,
@@ -46,6 +47,9 @@ export function CardTypeIcon({
       }
       if (noteSubtype === 'lore') {
         return <BookText className={className} />;
+      }
+      if (noteSubtype === 'image') {
+        return <ImageIcon className={className} />;
       }
       return <StickyNote className={className} />;
   }

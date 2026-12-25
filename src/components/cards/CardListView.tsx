@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Pencil, Plus, ScrollText, Search } from 'lucide-react';
+import { Image as ImageIcon, Pencil, Plus, ScrollText, Search } from 'lucide-react';
 import {
   DEFAULT_PAGE_SIZE,
   createDefaultFilterState,
@@ -198,7 +198,10 @@ export function CardListView({
     [cards, showHiddenSubcards],
   );
 
-  const hiddenCount = cards.length - visibleBaseCards.length;
+  const hiddenCount = useMemo(
+    () => cards.filter((c) => Boolean(c.hiddenInCatalog)).length,
+    [cards],
+  );
 
   const typeCounts = useMemo(() => {
     const counts = new Map<CardType, number>();
@@ -533,6 +536,14 @@ export function CardListView({
                           className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${badgeClass}`}
                         >
                           {NOTE_SUBTYPE_META[noteSubtype].label}
+                        </span>
+                      )}
+                      {card.imageId && (
+                        <span
+                          title="Karta obsahuje obrázek"
+                          className="inline-flex items-center text-stone-400 dark:text-stone-500"
+                        >
+                          <ImageIcon className="h-3.5 w-3.5" />
                         </span>
                       )}
                       {card.aliases.length > 0 && (

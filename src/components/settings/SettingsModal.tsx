@@ -110,15 +110,18 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
   const [importSettingsFlag, setImportSettingsFlag] = useState(false);
 
   const stats = useLiveQuery(async () => {
-    const [campaigns, sessions, cards, rulePacks, pins] = await Promise.all([
-      db.campaigns.count(),
-      db.sessions.count(),
-      db.cards.toArray(),
-      db.rulePacks.toArray(),
-      db.dmScreenPins.count(),
-    ]);
+    const [campaigns, sessions, cards, rulePacks, pins, media] =
+      await Promise.all([
+        db.campaigns.count(),
+        db.sessions.count(),
+        db.cards.toArray(),
+        db.rulePacks.toArray(),
+        db.dmScreenPins.count(),
+        db.media.toArray(),
+      ]);
     const visibleCards = cards.filter((c) => !c.hiddenInCatalog).length;
     const customCards = cards.filter((c) => !c.isSystem).length;
+    const mediaBytes = media.reduce((sum, m) => sum + (m.sizeBytes || 0), 0);
     return {
       campaigns,
       sessions,
@@ -127,6 +130,8 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
       customCards,
       rulePacks,
       pins,
+      mediaCount: media.length,
+      mediaBytes,
     };
   }, []);
 
@@ -247,9 +252,13 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
       });
       const { filename, bytes } = downloadBackupFile(backup);
       setLastBackupAt(backup.exportedAt);
+      const mediaSuffix =
+        backup.media && backup.media.length > 0
+          ? `, ${backup.media.length} obrázků`
+          : '';
       setFeedback({
         kind: 'ok',
-        text: `Záloha „${filename}“ (${formatBytes(bytes)}) byla vygenerována (${backup.campaigns.length} kampaní, ${backup.sessions.length} sessions, ${backup.cards.length} karet). Můžeš ji nahrát na Google Disk.`,
+        text: `Záloha „${filename}“ (${formatBytes(bytes)}) byla vygenerována (${backup.campaigns.length} kampaní, ${backup.sessions.length} sessions, ${backup.cards.length} karet${mediaSuffix}). Můžeš ji nahrát na Google Disk.`,
       });
     } catch (err) {
       setFeedback({
@@ -320,6 +329,8 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
       setFeedback({
         kind: 'ok',
         text: `Import dokončen (${modeLabel}): ${result.campaignsImported} kampaní, ${result.sessionsImported} sessions, ${result.cardsImported} karet${
+          result.mediaImported > 0 ? `, ${result.mediaImported} obrázků` : ''
+        }${
           result.dmScreenPinsImported > 0
             ? `, ${result.dmScreenPinsImported} dlaždic DM Screenu`
             : ''
@@ -452,12 +463,13 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
               </div>
 
               {/* Počty položek */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {[
                   ['Kampaně', importPreview.campaignsCount],
                   ['Sessions', importPreview.sessionsCount],
                   ['Vlastní karty', importPreview.customCardsCount],
                   ['SRD karty', importPreview.systemCardsCount],
+                  ['Obrázky', importPreview.mediaCount],
                 ].map(([label, val]) => (
                   <div
                     key={label}
@@ -916,23 +928,34 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                 </div>
 
                 {stats && (
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {[
-                      ['Kampaně', stats.campaigns],
-                      ['Sessions', stats.sessions],
-                      ['Karty (katalog)', stats.visibleCards],
-                      ['Vlastní karty', stats.customCards],
-                    ].map(([label, value]) => (
-                      <div
-                        key={label}
-                        className="rounded-xl bg-stone-50 p-3 text-center dark:bg-stone-800/70"
-                      >
-                        <div className="text-xl font-bold">{value}</div>
-                        <div className="text-xs text-stone-500 dark:text-stone-400">
-                          {label}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      {[
+                        ['Kampaně', stats.campaigns],
+                        ['Sessions', stats.sessions],
+                        ['Karty (katalog)', stats.visibleCards],
+                        ['Vlastní karty', stats.customCards],
+                      ].map(([label, value]) => (
+                        <div
+                          key={label}
+                          className="rounded-xl bg-stone-50 p-3 text-center dark:bg-stone-800/70"
+                        >
+                          <div className="text-xl font-bold">{value}</div>
+                          <div className="text-xs text-stone-500 dark:text-stone-400">
+                            {label}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+                    {stats.mediaCount > 0 && (
+                      <p className="text-xs text-stone-500 dark:text-stone-400">
+                        Uložené obrázky na kartách:{' '}
+                        <strong className="text-stone-700 dark:text-stone-200">
+                          {stats.mediaCount}
+                        </strong>{' '}
+                        ({formatBytes(stats.mediaBytes)})
+                      </p>
+                    )}
                   </div>
                 )}
 

@@ -188,8 +188,12 @@ export function CampaignDetailPage() {
     try {
       const { backup } = await createCampaignBackup(campaign.id);
       const { filename, bytes } = downloadBackupFile(backup, campaign.name);
+      const mediaSuffix =
+        backup.media && backup.media.length > 0
+          ? `, ${backup.media.length} obrázků`
+          : '';
       setExportNotice(
-        `Exportováno „${filename}“ (${formatBytes(bytes)}, ${backup.sessions.length} sessions, ${backup.cards.length} karet).`,
+        `Exportováno „${filename}“ (${formatBytes(bytes)}, ${backup.sessions.length} sessions, ${backup.cards.length} karet${mediaSuffix}).`,
       );
       setTimeout(() => setExportNotice(null), 6000);
     } catch (err) {

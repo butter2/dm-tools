@@ -9,7 +9,13 @@ import {
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AlertTriangle, ArrowLeft, Save, Trash2 } from 'lucide-react';
 import { db } from '../db/database';
-import { createCard, deleteCard, updateCard } from '../db/cardRepository';
+import {
+  createCard,
+  deleteCard,
+  syncAttachedImageCards,
+  updateCard,
+} from '../db/cardRepository';
+import { deleteMediaIfUnused, saveMediaAsset } from '../db/mediaService';
 import { createEmptyDoc } from '../db/repositories';
 import { confirmDialog } from '../store/useConfirmStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -18,14 +24,24 @@ import {
   getRouteNavState,
   goBackOrFallback,
 } from '../utils/navigation';
-import type { Card, CardType, RichTextDoc, Ruleset } from '../types/models';
+import type {
+  Card,
+  CardType,
+  MediaAsset,
+  NoteData,
+  RichTextDoc,
+  Ruleset,
+} from '../types/models';
 import {
   CARD_TYPES,
   CARD_TYPE_META,
   createDefaultCardData,
+  getNoteSubtype,
 } from '../components/cards/cardMeta';
 import { CardTypeIcon } from '../components/cards/CardTypeIcon';
 import { CardFormFields } from '../components/cards/CardFormFields';
+import { CardImageInput } from '../components/cards/CardImageInput';
+import { CardLinkPicker } from '../components/cards/CardLinkPicker';
 import { RichTextEditor } from '../components/editor/RichTextEditor';
 
 const INPUT_CLASS =
@@ -49,6 +65,18 @@ export function CardEditPage() {
     () => db.campaigns.orderBy('updatedAt').reverse().toArray(),
     [],
   );
+  const linkedImageCards = useLiveQuery(async () => {
+    if (!cardId) return [];
+    const notes = await db.cards.where('type').equals('note').toArray();
+    return notes
+      .filter(
+        (c) =>
+          c.type === 'note' &&
+          getNoteSubtype(c.data) === 'image' &&
+          c.data.relatedCardIds?.includes(cardId),
+      )
+      .map((c) => c.id);
+  }, [cardId]);
 
   const paramType = searchParams.get('type') as CardType | null;
   const paramCampaignId = searchParams.get('campaignId');
@@ -71,6 +99,14 @@ export function CardEditPage() {
   const [cardData, setCardData] = useState<Card['data']>(() =>
     createDefaultCardData(initialType),
   );
+  const [pendingMedia, setPendingMedia] = useState<MediaAsset | null>(null);
+  const [imageRemoved, setImageRemoved] = useState(false);
+  const [attachedImageCardIds, setAttachedImageCardIds] = useState<string[]>([]);
+  const [initialAttachedImageCardIds, setInitialAttachedImageCardIds] =
+    useState<string[]>([]);
+  const [initializedImagesFor, setInitializedImagesFor] = useState<
+    string | null
+  >(null);
   const [initializedFor, setInitializedFor] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -86,9 +122,24 @@ export function CardEditPage() {
       setSummary(existingCard.summary ?? '');
       setBodyDoc(existingCard.body ?? createEmptyDoc());
       setCardData(structuredClone(existingCard.data));
+      setPendingMedia(null);
+      setImageRemoved(false);
       setInitializedFor(existingCard.id);
     }
   }, [isEditing, existingCard, initializedFor]);
+
+  useEffect(() => {
+    if (
+      isEditing &&
+      cardId &&
+      linkedImageCards !== undefined &&
+      initializedImagesFor !== cardId
+    ) {
+      setAttachedImageCardIds(linkedImageCards);
+      setInitialAttachedImageCardIds(linkedImageCards);
+      setInitializedImagesFor(cardId);
+    }
+  }, [isEditing, cardId, linkedImageCards, initializedImagesFor]);
 
   if (isEditing && existingCard === undefined) {
     return (
@@ -127,6 +178,14 @@ export function CardEditPage() {
       const effectiveScope: 'global' | 'campaign' =
         scope === 'campaign' && campaignId ? 'campaign' : 'global';
 
+      let nextImageId: string | undefined = imageRemoved
+        ? undefined
+        : existingCard?.imageId;
+      if (pendingMedia) {
+        await saveMediaAsset(pendingMedia);
+        nextImageId = pendingMedia.id;
+      }
+
       const payload = {
         type,
         title,
@@ -143,14 +202,29 @@ export function CardEditPage() {
         ruleset,
         rulePackId: effectiveScope === 'global' ? 'homebrew' : null,
         isSystem: false,
+        imageId: nextImageId,
         summary,
         body: bodyDoc,
         data: cardData,
       } as Omit<Card, 'id' | 'plainText' | 'createdAt' | 'updatedAt'>;
 
+      const isImageSubtypeCard =
+        type === 'note' && getNoteSubtype(cardData as NoteData) === 'image';
+
       // Copy-on-Write: úprava systémové SRD karty vytvoří upravenou kopii
       if (isEditing && existingCard && !existingCard.isSystem) {
+        const previousImageId = existingCard.imageId;
         await updateCard(existingCard.id, payload);
+        if (previousImageId && previousImageId !== nextImageId) {
+          await deleteMediaIfUnused(previousImageId, existingCard.id);
+        }
+        if (!isImageSubtypeCard) {
+          await syncAttachedImageCards(
+            existingCard.id,
+            initialAttachedImageCardIds,
+            attachedImageCardIds,
+          );
+        }
         // Pokud uživatel přišel z detailu téže karty, vrátíme se krokem zpět (žádná smyčka v historii)
         if (
           navState.from?.pathname === `/cards/${existingCard.id}` &&
@@ -170,6 +244,9 @@ export function CardEditPage() {
           ...payload,
           sourceCardId: existingCard?.isSystem ? existingCard.id : undefined,
         });
+        if (!isImageSubtypeCard && attachedImageCardIds.length > 0) {
+          await syncAttachedImageCards(created.id, [], attachedImageCardIds);
+        }
         const targetFrom = navState.returnAfterSave ?? navState.from;
         navigate(`/cards/${created.id}`, {
           replace: true,
@@ -390,6 +467,39 @@ export function CardEditPage() {
               className={INPUT_CLASS}
             />
           </div>
+
+          <CardImageInput
+            existingImageId={existingCard?.imageId}
+            pendingMedia={pendingMedia}
+            removed={imageRemoved}
+            cardTitle={title}
+            onSelectPending={(asset) => {
+              setPendingMedia(asset);
+              setImageRemoved(false);
+            }}
+            onRemove={() => {
+              setPendingMedia(null);
+              setImageRemoved(true);
+            }}
+          />
+
+          {!(type === 'note' && getNoteSubtype(cardData as NoteData) === 'image') && (
+            <div className="border-t border-stone-200 pt-4 dark:border-stone-800">
+              <CardLinkPicker
+                label="Připojené obrázky & mapy (volitelné)"
+                targetType="note"
+                multiple
+                excludeCardId={existingCard?.id}
+                filterFn={(c) =>
+                  c.type === 'note' && getNoteSubtype(c.data) === 'image'
+                }
+                selectedIds={attachedImageCardIds}
+                onChange={setAttachedImageCardIds}
+                placeholder="Připojit existující kartu typu Obrázek / Mapa…"
+                emptyHint="Zatím tu není žádná karta typu Poznámka → Obrázek / Mapa."
+              />
+            </div>
+          )}
         </section>
 
         {/* Typově specifická pole */}
