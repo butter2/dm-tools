@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Copy, Plus, Swords, Trash2 } from 'lucide-react';
 import { db } from '../../db/database';
+import { confirmDialog } from '../../store/useConfirmStore';
 import { getEffectiveProficiencyBonus } from '../../services/dndMath';
 import type {
   AbilityData,
@@ -322,15 +323,19 @@ function CreatureFormFields({
     [data.statBlockMode, data.statBlockTemplateId],
   );
 
-  const toggleRoleplay = (enabled: boolean) => {
+  const toggleRoleplay = async (enabled: boolean) => {
     if (enabled) {
       onChange({ ...data, roleplay: data.roleplay ?? createDefaultRoleplay() });
     } else {
-      if (
-        hasRoleplayContent(data.roleplay) &&
-        !window.confirm('Vypnutí sekce smaže vyplněný roleplay popis. Pokračovat?')
-      ) {
-        return;
+      if (hasRoleplayContent(data.roleplay)) {
+        const ok = await confirmDialog({
+          title: 'Vypnout roleplay sekci?',
+          description:
+            'Vypnutí sekce smaže vyplněný roleplay popis (vzhled, osobnost, motivaci a poznámky).',
+          confirmLabel: 'Vypnout a smazat',
+          variant: 'warning',
+        });
+        if (!ok) return;
       }
       const next = { ...data };
       delete next.roleplay;

@@ -7,10 +7,11 @@ import {
   useSearchParams,
 } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AlertTriangle, ArrowLeft, Save } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Save, Trash2 } from 'lucide-react';
 import { db } from '../db/database';
-import { createCard, updateCard } from '../db/cardRepository';
+import { createCard, deleteCard, updateCard } from '../db/cardRepository';
 import { createEmptyDoc } from '../db/repositories';
+import { confirmDialog } from '../store/useConfirmStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import {
   canUseHistoryBack,
@@ -188,6 +189,32 @@ export function CardEditPage() {
   const backLabel = navState.from?.label ?? 'Zpět';
   const handleCancel = () => {
     goBackOrFallback(navigate, navState.from, fallbackBackUrl);
+  };
+
+  const handleDelete = async () => {
+    if (!existingCard || existingCard.isSystem || saving) return;
+    const ok = await confirmDialog({
+      title: `Smazat kartu „${existingCard.title}“?`,
+      description: 'Karta bude trvale odstraněna z databáze.',
+      confirmLabel: 'Smazat kartu',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    setSaving(true);
+    try {
+      await deleteCard(existingCard.id);
+      const afterDeleteUrl =
+        navState.returnAfterSave?.pathname ??
+        (navState.from?.pathname &&
+        navState.from.pathname !== `/cards/${existingCard.id}`
+          ? navState.from.pathname
+          : existingCard.campaignId
+            ? `/campaigns/${existingCard.campaignId}`
+            : '/cards');
+      navigate(afterDeleteUrl, { replace: true });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -395,28 +422,44 @@ export function CardEditPage() {
         </section>
 
         {/* Spodní lišta uložení */}
-        <div className="flex items-center justify-end gap-3 pb-8">
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="rounded-xl px-4 py-2.5 text-sm font-medium text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
-          >
-            Zrušit
-          </button>
-          <button
-            type="submit"
-            disabled={!title.trim() || saving}
-            className="flex h-11 items-center gap-2 rounded-xl bg-amber-600 px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700 disabled:opacity-50"
-          >
-            <Save className="h-4 w-4" />
-            <span>
-              {existingCard?.isSystem
-                ? 'Uložit jako vlastní kopii'
-                : isEditing
-                  ? 'Uložit změny'
-                  : 'Vytvořit kartu'}
-            </span>
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-8">
+          {isEditing && existingCard && !existingCard.isSystem ? (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleDelete()}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50/70 px-3.5 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/60"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>Smazat kartu</span>
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="rounded-xl px-4 py-2.5 text-sm font-medium text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
+            >
+              Zrušit
+            </button>
+            <button
+              type="submit"
+              disabled={!title.trim() || saving}
+              className="flex h-11 items-center gap-2 rounded-xl bg-amber-600 px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700 disabled:opacity-50"
+            >
+              <Save className="h-4 w-4" />
+              <span>
+                {existingCard?.isSystem
+                  ? 'Uložit jako vlastní kopii'
+                  : isEditing
+                    ? 'Uložit změny'
+                    : 'Vytvořit kartu'}
+              </span>
+            </button>
+          </div>
         </div>
       </form>
     </div>

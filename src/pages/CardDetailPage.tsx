@@ -7,17 +7,14 @@ import {
   Pencil,
   Shield,
   ShieldCheck,
-  Trash2,
   X,
 } from 'lucide-react';
 import { db } from '../db/database';
 import {
   cloneCard,
-  deleteCard,
   toggleDmScreenPin,
 } from '../db/cardRepository';
 import {
-  canUseHistoryBack,
   getRouteNavState,
   goBackOrFallback,
   type RouteNavState,
@@ -91,17 +88,6 @@ export function CardDetailPage() {
 
   const handleBack = () => {
     goBackOrFallback(navigate, navState.from, fallbackBackUrl);
-  };
-
-  const handleDelete = async () => {
-    const ok = window.confirm(`Opravdu smazat kartu „${card.title}“?`);
-    if (!ok) return;
-    await deleteCard(card.id);
-    if (navState.from?.canGoBack && canUseHistoryBack()) {
-      navigate(-1);
-    } else {
-      navigate(navState.from?.pathname ?? fallbackBackUrl, { replace: true });
-    }
   };
 
   const handleClone = async (scope: 'global' | 'campaign', campaignId: string | null) => {
@@ -200,17 +186,6 @@ export function CardDetailPage() {
             <Pencil className="h-4 w-4" />
             <span>Upravit</span>
           </Link>
-
-          {!card.isSystem && (
-            <button
-              type="button"
-              onClick={() => void handleDelete()}
-              title="Smazat kartu"
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-stone-500 transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:border-stone-700 dark:hover:bg-red-950/50 dark:hover:text-red-400"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
         </div>
       </div>
 

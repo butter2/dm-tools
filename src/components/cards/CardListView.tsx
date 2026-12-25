@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Pencil, Plus, ScrollText, Search, Trash2 } from 'lucide-react';
-import { deleteCard } from '../../db/cardRepository';
+import { Pencil, Plus, ScrollText, Search } from 'lucide-react';
 import {
   DEFAULT_PAGE_SIZE,
   createDefaultFilterState,
@@ -299,12 +298,6 @@ export function CardListView({
     return () => observer.disconnect();
   }, [hasMore, visibleCount, viewKey, updateView]);
 
-  const handleDelete = async (card: Card) => {
-    const ok = window.confirm(`Opravdu smazat kartu „${card.title}“?`);
-    if (!ok) return;
-    await deleteCard(card.id);
-  };
-
   const saveScrollNow = () => {
     latestScrollRef.current = window.scrollY;
     updateView(viewKey, { scrollY: window.scrollY });
@@ -564,16 +557,6 @@ export function CardListView({
                   >
                     <Pencil className="h-4 w-4" />
                   </Link>
-                  {!card.isSystem && (
-                    <button
-                      type="button"
-                      onClick={() => void handleDelete(card)}
-                      title="Smazat kartu"
-                      className="flex h-10 w-10 items-center justify-center rounded-xl text-stone-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
                 </div>
               </div>
             );

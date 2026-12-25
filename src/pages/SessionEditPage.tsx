@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, Check, Loader2, Play, Save } from 'lucide-react';
+import { ArrowLeft, Check, Loader2, Play, Save, Trash2 } from 'lucide-react';
 import { db } from '../db/database';
-import { updateSession } from '../db/repositories';
+import { deleteSession, updateSession } from '../db/repositories';
+import { confirmDialog } from '../store/useConfirmStore';
 import type { RichTextDoc } from '../types/models';
 import { extractPlainTextFromRichDoc } from '../components/cards/cardMeta';
 import { RichTextEditor } from '../components/editor/RichTextEditor';
@@ -100,6 +101,18 @@ export function SessionEditPage() {
       </div>
     );
   }
+
+  const handleDelete = async () => {
+    const ok = await confirmDialog({
+      title: `Smazat session „${session.title}“?`,
+      description: 'Celý scénář této session bude trvale odstraněn.',
+      confirmLabel: 'Smazat session',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    await deleteSession(session.id);
+    navigate(`/campaigns/${session.campaignId}`, { replace: true });
+  };
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
@@ -209,6 +222,21 @@ export function SessionEditPage() {
             });
           }}
         />
+
+        {/* Nebezpečná zóna: smazání session */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-5 py-3.5 dark:border-stone-800 dark:bg-stone-900">
+          <p className="text-xs text-stone-500 dark:text-stone-400">
+            Smazání session trvale odstraní celý tento scénář.
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleDelete()}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50/70 px-3 text-xs font-semibold text-red-700 transition hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/60"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>Smazat session</span>
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -12,7 +12,6 @@ import {
   Pencil,
   Play,
   Plus,
-  Trash2,
   X,
 } from 'lucide-react';
 import { db } from '../db/database';
@@ -23,13 +22,11 @@ import {
 } from '../db/backupService';
 import {
   createSession,
-  deleteSession,
   moveSessionOrder,
 } from '../db/repositories';
 import { useCardsViewStore } from '../store/useCardsViewStore';
 import type { ReturnOrigin } from '../utils/navigation';
 import { CardListView } from '../components/cards/CardListView';
-import type { Session } from '../types/models';
 
 function NewSessionModal({
   campaignId,
@@ -185,12 +182,6 @@ export function CampaignDetailPage() {
     pathname: `/campaigns/${campaign.id}`,
     label: `Zpět do kampaně ${campaign.name}`,
     canGoBack: true,
-  };
-
-  const handleDeleteSession = async (session: Session) => {
-    const ok = window.confirm(`Opravdu smazat session „${session.title}“?`);
-    if (!ok) return;
-    await deleteSession(session.id);
   };
 
   const handleExportCampaign = async () => {
@@ -390,15 +381,6 @@ export function CampaignDetailPage() {
                     >
                       <Pencil className="h-4 w-4" />
                     </Link>
-
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteSession(session)}
-                      title="Smazat session"
-                      className="flex h-10 w-10 items-center justify-center rounded-xl text-stone-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
                   </div>
                 </div>
               ))}

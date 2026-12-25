@@ -15,6 +15,7 @@ import {
   deleteCampaign,
   updateCampaign,
 } from '../db/repositories';
+import { confirmDialog } from '../store/useConfirmStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import type { Campaign, Ruleset } from '../types/models';
 
@@ -45,6 +46,25 @@ function CampaignFormModal({ initial, onClose }: CampaignModalProps) {
       } else {
         await createCampaign({ name, kind, ruleset, description });
       }
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!initial || submitting) return;
+    const confirmed = await confirmDialog({
+      title: `Smazat „${initial.name}“?`,
+      description:
+        'Kampaň bude trvale odstraněna včetně všech jejích sessions a kampaňových karet.',
+      confirmLabel: 'Smazat kampaň',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
+    setSubmitting(true);
+    try {
+      await deleteCampaign(initial.id);
       onClose();
     } finally {
       setSubmitting(false);
@@ -154,21 +174,37 @@ function CampaignFormModal({ initial, onClose }: CampaignModalProps) {
           </div>
         </div>
 
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl px-4 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
-          >
-            Zrušit
-          </button>
-          <button
-            type="submit"
-            disabled={!name.trim() || submitting}
-            className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
-          >
-            {initial ? 'Uložit změny' : 'Vytvořit'}
-          </button>
+        <div className="mt-6 flex items-center justify-between gap-2 border-t border-stone-200 pt-4 dark:border-stone-800">
+          {initial ? (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleDelete()}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50/70 px-3 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/60"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Smazat</span>
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl px-4 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
+            >
+              Zrušit
+            </button>
+            <button
+              type="submit"
+              disabled={!name.trim() || submitting}
+              className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
+            >
+              {initial ? 'Uložit změny' : 'Vytvořit'}
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -192,14 +228,6 @@ export function CampaignsPage() {
 
     return { campaigns, sessionCounts };
   }, []);
-
-  const handleDelete = async (campaign: Campaign) => {
-    const confirmed = window.confirm(
-      `Opravdu smazat „${campaign.name}“ včetně všech jejích sessions a kampaňových karet?`,
-    );
-    if (!confirmed) return;
-    await deleteCampaign(campaign.id);
-  };
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
@@ -317,14 +345,6 @@ export function CampaignsPage() {
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-stone-800 dark:hover:text-stone-100"
                     >
                       <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDelete(campaign)}
-                      title="Smazat kampaň"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
-                    >
-                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>

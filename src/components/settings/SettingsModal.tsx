@@ -41,6 +41,7 @@ import {
 } from '../../db/rulePackService';
 import { isWakeLockSupported } from '../../hooks/useWakeLock';
 import { useCardsViewStore } from '../../store/useCardsViewStore';
+import { confirmDialog } from '../../store/useConfirmStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { useUiStore } from '../../store/useUiStore';
 import type { AppSettings, Ruleset } from '../../types/models';
@@ -170,9 +171,13 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
   };
 
   const handleResetDmScreen = async () => {
-    const ok = window.confirm(
-      'Obnovit výchozí rozložení DM Screenu (12 základních 5e 2014 taháků)? Tvé vlastní připnuté karty se odepnou.',
-    );
+    const ok = await confirmDialog({
+      title: 'Obnovit výchozí DM Screen?',
+      description:
+        'Obnoví se 12 základních 5e 2014 taháků. Tvé vlastní připnuté karty se odepnou.',
+      confirmLabel: 'Obnovit výchozí',
+      variant: 'warning',
+    });
     if (!ok) return;
     setBusyAction('dm-screen');
     setFeedback(null);
@@ -194,13 +199,21 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
   };
 
   const handleHardReset = async () => {
-    const first = window.confirm(
-      'POZOR: Opravdu smazat CELOU lokální databázi (včetně všech kampaní, sessions a vlastních karet)?',
-    );
+    const first = await confirmDialog({
+      title: 'Smazat celou lokální databázi?',
+      description:
+        'Smaže všechny tvoje kampaně, sessions a vlastní karty a obnoví čisté SRD 2014.',
+      confirmLabel: 'Pokračovat',
+      variant: 'danger',
+    });
     if (!first) return;
-    const second = window.confirm(
-      'Tato akce je nevratná (pokud nemáš zálohu). Opravdu pokračovat?',
-    );
+    const second = await confirmDialog({
+      title: 'Opravdu provést nevratný reset?',
+      description:
+        'Tato akce je nevratná (pokud nemáš uloženou zálohu .dmtools.json). Opravdu vše smazat?',
+      confirmLabel: 'Ano, vše smazat',
+      variant: 'danger',
+    });
     if (!second) return;
 
     setBusyAction('reset');
@@ -279,9 +292,13 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
     if (!importPreview) return;
 
     if (importMode === 'replace') {
-      const ok = window.confirm(
-        'Opravdu kompletně přepsat lokální data obsahem této zálohy? Aktuální lokální kampaně a změny, které nejsou v souboru, budou smazány.',
-      );
+      const ok = await confirmDialog({
+        title: 'Kompletně přepsat lokální databázi?',
+        description:
+          'Aktuální lokální kampaně, sessions a změny, které nejsou v tomto souboru zálohy, budou smazány.',
+        confirmLabel: 'Přepsat databázi',
+        variant: 'danger',
+      });
       if (!ok) return;
     }
 

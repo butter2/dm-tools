@@ -10,6 +10,7 @@ import { NavDrawer } from './NavDrawer';
 import { CommandSearchModal } from '../search/CommandSearchModal';
 import { DmScreenOverlay } from '../dm-screen/DmScreenOverlay';
 import { SettingsModal } from '../settings/SettingsModal';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 export function AppShell() {
   useThemeSync();
@@ -74,6 +75,7 @@ export function AppShell() {
       <CommandSearchModal />
       <DmScreenOverlay />
       <SettingsModal />
+      <ConfirmDialog />
     </div>
   );
 }
