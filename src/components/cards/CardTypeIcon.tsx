@@ -1,23 +1,27 @@
 import {
   BookOpen,
+  BookText,
   Gem,
   MapPin,
+  MessageSquareQuote,
   Skull,
   Sparkles,
   StickyNote,
   UserRound,
   Zap,
 } from 'lucide-react';
-import type { CardType } from '../../types/models';
+import type { CardType, NoteSubtype } from '../../types/models';
 
 export function CardTypeIcon({
   type,
   className = 'h-4 w-4',
   monsterVariant = false,
+  noteSubtype,
 }: {
   type: CardType;
   className?: string;
   monsterVariant?: boolean;
+  noteSubtype?: NoteSubtype;
 }) {
   switch (type) {
     case 'creature':
@@ -37,6 +41,12 @@ export function CardTypeIcon({
     case 'rule':
       return <BookOpen className={className} />;
     case 'note':
+      if (noteSubtype === 'speech') {
+        return <MessageSquareQuote className={className} />;
+      }
+      if (noteSubtype === 'lore') {
+        return <BookText className={className} />;
+      }
       return <StickyNote className={className} />;
   }
 }

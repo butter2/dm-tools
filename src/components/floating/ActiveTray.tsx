@@ -10,6 +10,8 @@ import { useTableStore } from '../../store/useTableStore';
 import type { Card } from '../../types/models';
 import {
   CARD_TYPE_META,
+  NOTE_SUBTYPE_META,
+  getNoteSubtype,
   hasRoleplayContent,
   hasStatBlock,
 } from '../cards/cardMeta';
@@ -116,11 +118,21 @@ export function ActiveTray({ sessionId }: ActiveTrayProps) {
                     className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2.5 text-left"
                   >
                     <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${meta.badgeClass}`}
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${
+                        card.type === 'note'
+                          ? NOTE_SUBTYPE_META[getNoteSubtype(card.data)]
+                              .badgeClass
+                          : meta.badgeClass
+                      }`}
                     >
                       <CardTypeIcon
                         type={card.type}
                         monsterVariant={monsterVariant}
+                        noteSubtype={
+                          card.type === 'note'
+                            ? getNoteSubtype(card.data)
+                            : undefined
+                        }
                         className="h-3.5 w-3.5"
                       />
                     </span>

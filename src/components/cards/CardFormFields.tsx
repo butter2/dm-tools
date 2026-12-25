@@ -23,15 +23,19 @@ import {
   ACTION_SLOTS,
   CREATURE_SIZES,
   ITEM_RARITIES,
+  NOTE_SUBTYPES,
+  NOTE_SUBTYPE_META,
   RULE_CATEGORIES,
   SPELL_SCHOOLS,
   createDefaultRoleplay,
   createDefaultStatBlock,
   createEmptyCombatEffect,
   formatAbilityModifier,
+  getNoteSubtype,
   hasRoleplayContent,
 } from './cardMeta';
 import { CardLinkPicker } from './CardLinkPicker';
+import { CardTypeIcon } from './CardTypeIcon';
 import { CombatEffectEditor } from './CombatEffectEditor';
 
 const INPUT_CLASS =
@@ -1246,20 +1250,131 @@ function RuleFormFields({
 function NoteFormFields({
   data,
   onChange,
+  currentCardId,
 }: {
   data: NoteData;
   onChange: (next: NoteData) => void;
+  currentCardId?: string;
 }) {
+  const subtype = getNoteSubtype(data);
+
   return (
-    <div>
-      <label className={LABEL_CLASS}>Kategorie poznámky</label>
-      <input
-        type="text"
-        value={data.category ?? ''}
-        onChange={(e) => onChange({ ...data, category: e.target.value })}
-        placeholder="Lore, Frakce, Quest, Stopa…"
-        className={INPUT_CLASS}
-      />
+    <div className="space-y-4">
+      <div>
+        <label className={LABEL_CLASS}>Typ poznámky</label>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {NOTE_SUBTYPES.map((st) => {
+            const meta = NOTE_SUBTYPE_META[st];
+            const active = subtype === st;
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => onChange({ ...data, subtype: st })}
+                className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+                  active
+                    ? 'border-amber-500 bg-amber-50/70 ring-1 ring-amber-500/30 dark:border-amber-500 dark:bg-amber-950/30'
+                    : 'border-stone-200 hover:bg-stone-50 dark:border-stone-700 dark:hover:bg-stone-800/60'
+                }`}
+              >
+                <span
+                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${meta.badgeClass}`}
+                >
+                  <CardTypeIcon
+                    type="note"
+                    noteSubtype={st}
+                    className="h-4 w-4"
+                  />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-stone-900 dark:text-stone-100">
+                    {meta.label}
+                  </div>
+                  <div className="mt-0.5 text-[11px] leading-snug text-stone-500 dark:text-stone-400">
+                    {meta.description}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {subtype === 'speech' && (
+        <div className="space-y-4 border-t border-stone-200 pt-4 dark:border-stone-800">
+          <CardLinkPicker
+            label="Mluvčí (NPC / Postava)"
+            targetType="creature"
+            multiple={false}
+            selectedIds={data.speakerCardId ? [data.speakerCardId] : []}
+            onChange={(ids) =>
+              onChange({ ...data, speakerCardId: ids[0] || undefined })
+            }
+            placeholder="Vyhledej NPC nebo tvora, kterému proslov patří…"
+            emptyHint="Žádná postava ani tvor nenalezen."
+          />
+
+          <div>
+            <label className={LABEL_CLASS}>
+              Poznámka k přednesu (volitelné — jen pro DM)
+            </label>
+            <input
+              type="text"
+              value={data.deliveryNote ?? ''}
+              onChange={(e) =>
+                onChange({ ...data, deliveryNote: e.target.value })
+              }
+              placeholder="Např. Chraplavý hlas, šeptem — říká při příchodu do sálu…"
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <p className="text-xs text-stone-500 dark:text-stone-400">
+            Samotný text proslovu napiš níže do sekce{' '}
+            <strong>Volný popis</strong> — při otevření pilulky se zobrazí jako
+            čtecí blok (read-aloud) s hlavičkou mluvčího.
+          </p>
+        </div>
+      )}
+
+      {subtype === 'lore' && (
+        <div className="space-y-4 border-t border-stone-200 pt-4 dark:border-stone-800">
+          <CardLinkPicker
+            label="Související prvky (lokace, NPC, itemy, další lore…)"
+            targetType={['location', 'creature', 'item', 'note']}
+            multiple
+            excludeCardId={currentCardId}
+            selectedIds={data.relatedCardIds ?? []}
+            onChange={(ids) => onChange({ ...data, relatedCardIds: ids })}
+            placeholder="Připoj lokaci, předmět, NPC nebo jinou kartu…"
+            emptyHint="Žádná odpovídající karta nenalezena."
+          />
+
+          <div>
+            <label className={LABEL_CLASS}>Kategorie lore (volitelné)</label>
+            <input
+              type="text"
+              value={data.category ?? ''}
+              onChange={(e) => onChange({ ...data, category: e.target.value })}
+              placeholder="Historie, Pověst, Frakce, Náboženství, Starý rod…"
+              className={INPUT_CLASS}
+            />
+          </div>
+        </div>
+      )}
+
+      {subtype === 'note' && (
+        <div>
+          <label className={LABEL_CLASS}>Kategorie poznámky</label>
+          <input
+            type="text"
+            value={data.category ?? ''}
+            onChange={(e) => onChange({ ...data, category: e.target.value })}
+            placeholder="Frakce, Quest, Stopa, Tajemství…"
+            className={INPUT_CLASS}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -1315,7 +1430,11 @@ export function CardFormFields({
       );
     case 'note':
       return (
-        <NoteFormFields data={data as NoteData} onChange={(d) => onChange(d)} />
+        <NoteFormFields
+          data={data as NoteData}
+          onChange={(d) => onChange(d)}
+          currentCardId={currentCardId}
+        />
       );
   }
 }

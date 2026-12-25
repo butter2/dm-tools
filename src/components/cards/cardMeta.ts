@@ -15,6 +15,7 @@ import type {
   ItemData,
   LocationData,
   NoteData,
+  NoteSubtype,
   RichTextDoc,
   RoleplaySection,
   RuleData,
@@ -122,6 +123,47 @@ export const CARD_TYPE_META: Record<CardType, CardTypeMeta> = {
     dotClass: 'bg-teal-500',
   },
 };
+
+export const NOTE_SUBTYPES: NoteSubtype[] = ['note', 'speech', 'lore'];
+
+export const NOTE_SUBTYPE_META: Record<
+  NoteSubtype,
+  {
+    label: string;
+    description: string;
+    badgeClass: string;
+    pillClass: string;
+  }
+> = {
+  note: {
+    label: 'Poznámka',
+    description: 'Obecná poznámka, quest, frakce nebo stopa',
+    badgeClass:
+      'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300',
+    pillClass:
+      'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-200 dark:border-teal-800/70',
+  },
+  speech: {
+    label: 'Proslov',
+    description: 'Text k přečtení nahlas napojený na konkrétní NPC',
+    badgeClass:
+      'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300',
+    pillClass:
+      'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-800/70',
+  },
+  lore: {
+    label: 'Lore',
+    description: 'Historie, pověst nebo znalost sdílená více prvky',
+    badgeClass:
+      'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300',
+    pillClass:
+      'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-200 dark:border-indigo-800/70',
+  },
+};
+
+export function getNoteSubtype(data?: NoteData): NoteSubtype {
+  return data?.subtype ?? 'note';
+}
 
 export const ACTION_SLOTS: Array<{
   value: ActionSlot;
@@ -457,7 +499,8 @@ export function createDefaultCardData(type: CardType): Card['data'] {
       };
     case 'note':
       return {
-        category: 'Lore',
+        subtype: 'note',
+        category: '',
       };
   }
 }
@@ -550,7 +593,12 @@ export function buildCardPlainText(card: Card): string {
       break;
     }
     case 'note': {
-      chunks.push(card.data.category ?? '');
+      const st = getNoteSubtype(card.data);
+      chunks.push(
+        NOTE_SUBTYPE_META[st].label,
+        card.data.category ?? '',
+        card.data.deliveryNote ?? '',
+      );
       break;
     }
   }

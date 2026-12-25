@@ -3,10 +3,12 @@ import { X } from 'lucide-react';
 import { createCard } from '../../db/cardRepository';
 import { createEmptyDoc } from '../../db/repositories';
 import { useSettingsStore } from '../../store/useSettingsStore';
-import type { Card, CardType, Ruleset } from '../../types/models';
+import type { Card, CardType, NoteSubtype, Ruleset } from '../../types/models';
 import {
   CARD_TYPES,
   CARD_TYPE_META,
+  NOTE_SUBTYPES,
+  NOTE_SUBTYPE_META,
   createDefaultCardData,
 } from '../cards/cardMeta';
 import { CardTypeIcon } from '../cards/CardTypeIcon';
@@ -28,6 +30,7 @@ export function QuickCreateCardModal({
 }: QuickCreateCardModalProps) {
   const defaultRuleset = useSettingsStore((s) => s.defaultRuleset);
   const [type, setType] = useState<CardType>('creature');
+  const [noteSubtype, setNoteSubtype] = useState<NoteSubtype>('note');
   const [title, setTitle] = useState(initialTitle);
   const [summary, setSummary] = useState('');
   const [saving, setSaving] = useState(false);
@@ -54,7 +57,10 @@ export function QuickCreateCardModal({
         isSystem: false,
         summary: summary.trim() || undefined,
         body: createEmptyDoc(),
-        data: createDefaultCardData(type),
+        data:
+          type === 'note'
+            ? { subtype: noteSubtype }
+            : createDefaultCardData(type),
       } as Omit<Card, 'id' | 'plainText' | 'createdAt' | 'updatedAt'>);
       onCreated(created);
     } finally {
@@ -109,6 +115,34 @@ export function QuickCreateCardModal({
                 );
               })}
             </div>
+
+            {type === 'note' && (
+              <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                {NOTE_SUBTYPES.map((st) => {
+                  const stMeta = NOTE_SUBTYPE_META[st];
+                  const active = noteSubtype === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setNoteSubtype(st)}
+                      className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                        active
+                          ? `${stMeta.badgeClass} border-amber-500 ring-1 ring-amber-500/40`
+                          : 'border-stone-200 text-stone-600 hover:bg-stone-50 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800'
+                      }`}
+                    >
+                      <CardTypeIcon
+                        type="note"
+                        noteSubtype={st}
+                        className="h-3.5 w-3.5 shrink-0"
+                      />
+                      <span>{stMeta.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div>

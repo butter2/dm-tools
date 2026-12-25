@@ -256,8 +256,17 @@ export interface RuleData {
   };
 }
 
+export type NoteSubtype = 'note' | 'speech' | 'lore';
+
 export interface NoteData {
+  subtype?: NoteSubtype;
   category?: string;
+  /** Pro subtype === 'speech': mluvčí (karta Postavy / Tvora) */
+  speakerCardId?: string;
+  /** Pro subtype === 'speech': krátká DM poznámka k přednesu (tón hlasu, situace) */
+  deliveryNote?: string;
+  /** Pro subtype === 'lore': související karty (lokace, itemy, NPC, lore…) */
+  relatedCardIds?: string[];
 }
 
 export interface BaseCard {

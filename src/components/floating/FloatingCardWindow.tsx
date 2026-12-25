@@ -14,6 +14,8 @@ import { db } from '../../db/database';
 import { useTableStore, type FloatingWindow } from '../../store/useTableStore';
 import {
   CARD_TYPE_META,
+  NOTE_SUBTYPE_META,
+  getNoteSubtype,
   hasRoleplayContent,
   hasStatBlock,
 } from '../cards/cardMeta';
@@ -124,11 +126,18 @@ export function FloatingCardWindow({ win }: FloatingCardWindowProps) {
           <GripHorizontal className="h-4 w-4 shrink-0 text-stone-400" />
           {card && (
             <span
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${meta.badgeClass}`}
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
+                card.type === 'note'
+                  ? NOTE_SUBTYPE_META[getNoteSubtype(card.data)].badgeClass
+                  : meta.badgeClass
+              }`}
             >
               <CardTypeIcon
                 type={card.type}
                 monsterVariant={monsterVariant}
+                noteSubtype={
+                  card.type === 'note' ? getNoteSubtype(card.data) : undefined
+                }
                 className="h-3.5 w-3.5"
               />
             </span>

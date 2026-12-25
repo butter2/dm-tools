@@ -12,7 +12,9 @@ import {
   ACTION_SLOTS,
   CARD_TYPES,
   CARD_TYPE_META,
+  NOTE_SUBTYPE_META,
   formatSpellLevel,
+  getNoteSubtype,
   hasRoleplayContent,
   hasStatBlock,
   normalizeSearchText,
@@ -495,6 +497,11 @@ export function CardListView({
               card.type === 'creature' &&
               !hasRoleplayContent(card.data.roleplay) &&
               hasStatBlock(card.data);
+            const noteSubtype =
+              card.type === 'note' ? getNoteSubtype(card.data) : undefined;
+            const badgeClass = noteSubtype
+              ? NOTE_SUBTYPE_META[noteSubtype].badgeClass
+              : meta.badgeClass;
             return (
               <div
                 key={card.id}
@@ -507,11 +514,12 @@ export function CardListView({
                   className="group flex min-w-0 flex-1 items-center gap-3"
                 >
                   <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${meta.badgeClass}`}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${badgeClass}`}
                   >
                     <CardTypeIcon
                       type={card.type}
                       monsterVariant={monsterVariant}
+                      noteSubtype={noteSubtype}
                       className="h-4 w-4"
                     />
                   </div>
@@ -520,6 +528,13 @@ export function CardListView({
                       <h3 className="truncate font-semibold text-stone-900 group-hover:text-amber-700 dark:text-stone-100 dark:group-hover:text-amber-400">
                         {card.title}
                       </h3>
+                      {noteSubtype && noteSubtype !== 'note' && (
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${badgeClass}`}
+                        >
+                          {NOTE_SUBTYPE_META[noteSubtype].label}
+                        </span>
+                      )}
                       {card.aliases.length > 0 && (
                         <span className="truncate text-xs text-stone-400">
                           ({card.aliases[0]})

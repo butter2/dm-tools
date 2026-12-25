@@ -4,6 +4,8 @@ import { db } from '../../../db/database';
 import type { CardType } from '../../../types/models';
 import {
   CARD_TYPE_META,
+  NOTE_SUBTYPE_META,
+  getNoteSubtype,
   hasRoleplayContent,
   hasStatBlock,
 } from '../../cards/cardMeta';
@@ -32,6 +34,14 @@ export function CardMentionNodeView({ node, editor, selected }: NodeViewProps) {
     card?.type === 'creature' &&
     !hasRoleplayContent(card.data.roleplay) &&
     hasStatBlock(card.data);
+  const noteSubtype =
+    card?.type === 'note' ? getNoteSubtype(card.data) : undefined;
+  const pillClass = noteSubtype
+    ? NOTE_SUBTYPE_META[noteSubtype].pillClass
+    : meta.pillClass;
+  const typeLabel = noteSubtype
+    ? NOTE_SUBTYPE_META[noteSubtype].label
+    : meta.label;
 
   const storage = (
     editor.storage as unknown as {
@@ -58,13 +68,13 @@ export function CardMentionNodeView({ node, editor, selected }: NodeViewProps) {
           isMissing
             ? 'Tato karta byla smazána'
             : editor.isEditable
-              ? `${meta.label}: ${label} (Ctrl+klik pro otevření)`
+              ? `${typeLabel}: ${label} (Ctrl+klik pro otevření)`
               : `Otevřít kartu: ${label}`
         }
         className={`mx-0.5 inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[0.9em] font-semibold leading-snug transition select-none ${
           isMissing
             ? 'border-stone-300 bg-stone-100 text-stone-400 line-through dark:border-stone-700 dark:bg-stone-800'
-            : meta.pillClass
+            : pillClass
         } ${
           selected ? 'ring-2 ring-amber-500 ring-offset-1 dark:ring-offset-stone-900' : ''
         } ${!editor.isEditable && card ? 'cursor-pointer py-1 px-2.5 active:scale-[0.98]' : ''}`}
@@ -72,6 +82,7 @@ export function CardMentionNodeView({ node, editor, selected }: NodeViewProps) {
         <CardTypeIcon
           type={effectiveType}
           monsterVariant={monsterVariant}
+          noteSubtype={noteSubtype}
           className="h-3.5 w-3.5 shrink-0"
         />
         <span>{label}</span>

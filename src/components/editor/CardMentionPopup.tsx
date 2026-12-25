@@ -2,6 +2,8 @@ import { Plus } from 'lucide-react';
 import type { Card } from '../../types/models';
 import {
   CARD_TYPE_META,
+  NOTE_SUBTYPE_META,
+  getNoteSubtype,
   hasRoleplayContent,
   hasStatBlock,
 } from '../cards/cardMeta';
@@ -55,6 +57,14 @@ export function CardMentionPopup({
             card.type === 'creature' &&
             !hasRoleplayContent(card.data.roleplay) &&
             hasStatBlock(card.data);
+          const noteSubtype =
+            card.type === 'note' ? getNoteSubtype(card.data) : undefined;
+          const badgeClass = noteSubtype
+            ? NOTE_SUBTYPE_META[noteSubtype].badgeClass
+            : meta.badgeClass;
+          const typeLabel = noteSubtype
+            ? NOTE_SUBTYPE_META[noteSubtype].label
+            : meta.label;
 
           return (
             <button
@@ -71,11 +81,12 @@ export function CardMentionPopup({
               }`}
             >
               <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${meta.badgeClass}`}
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${badgeClass}`}
               >
                 <CardTypeIcon
                   type={card.type}
                   monsterVariant={monsterVariant}
+                  noteSubtype={noteSubtype}
                   className="h-3.5 w-3.5"
                 />
               </span>
@@ -88,7 +99,7 @@ export function CardMentionPopup({
                 )}
               </div>
               <span className="shrink-0 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-500 dark:bg-stone-800 dark:text-stone-400">
-                {isCampaignCard ? 'Kampaň' : meta.label}
+                {isCampaignCard ? 'Kampaň' : typeLabel}
               </span>
             </button>
           );

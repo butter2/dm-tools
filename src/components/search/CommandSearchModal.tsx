@@ -9,6 +9,8 @@ import type { Session } from '../../types/models';
 import { inferOriginFromPathname } from '../../utils/navigation';
 import {
   CARD_TYPE_META,
+  NOTE_SUBTYPE_META,
+  getNoteSubtype,
   hasRoleplayContent,
   hasStatBlock,
   normalizeSearchText,
@@ -281,6 +283,14 @@ export function CommandSearchModal() {
               <div className="space-y-1">
                 {results.campaignCards.map((card) => {
                   const meta = CARD_TYPE_META[card.type];
+                  const noteSubtype =
+                    card.type === 'note' ? getNoteSubtype(card.data) : undefined;
+                  const badgeClass = noteSubtype
+                    ? NOTE_SUBTYPE_META[noteSubtype].badgeClass
+                    : meta.badgeClass;
+                  const label = noteSubtype
+                    ? NOTE_SUBTYPE_META[noteSubtype].label
+                    : meta.label;
                   return (
                     <button
                       key={card.id}
@@ -289,13 +299,17 @@ export function CommandSearchModal() {
                       className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-stone-100 dark:hover:bg-stone-800"
                     >
                       <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${meta.badgeClass}`}
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${badgeClass}`}
                       >
-                        <CardTypeIcon type={card.type} className="h-3.5 w-3.5" />
+                        <CardTypeIcon
+                          type={card.type}
+                          noteSubtype={noteSubtype}
+                          className="h-3.5 w-3.5"
+                        />
                       </span>
                       <span className="truncate font-medium">{card.title}</span>
                       <span className="ml-auto shrink-0 text-xs text-stone-400">
-                        {meta.label}
+                        {label}
                       </span>
                     </button>
                   );
@@ -374,6 +388,14 @@ export function CommandSearchModal() {
                     card.type === 'creature' &&
                     !hasRoleplayContent(card.data.roleplay) &&
                     hasStatBlock(card.data);
+                  const noteSubtype =
+                    card.type === 'note' ? getNoteSubtype(card.data) : undefined;
+                  const badgeClass = noteSubtype
+                    ? NOTE_SUBTYPE_META[noteSubtype].badgeClass
+                    : meta.badgeClass;
+                  const label = noteSubtype
+                    ? NOTE_SUBTYPE_META[noteSubtype].label
+                    : meta.label;
                   return (
                     <button
                       key={card.id}
@@ -382,11 +404,12 @@ export function CommandSearchModal() {
                       className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-stone-100 dark:hover:bg-stone-800"
                     >
                       <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${meta.badgeClass}`}
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${badgeClass}`}
                       >
                         <CardTypeIcon
                           type={card.type}
                           monsterVariant={monsterVariant}
+                          noteSubtype={noteSubtype}
                           className="h-3.5 w-3.5"
                         />
                       </span>
@@ -397,7 +420,7 @@ export function CommandSearchModal() {
                         </span>
                       )}
                       <span className="ml-auto shrink-0 text-xs text-stone-400">
-                        {meta.label}
+                        {label}
                       </span>
                     </button>
                   );
