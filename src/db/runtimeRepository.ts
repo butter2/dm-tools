@@ -53,3 +53,14 @@ export async function clearSessionTray(sessionId: string): Promise<void> {
     updatedAt: new Date().toISOString(),
   });
 }
+
+export async function updateSessionScratchpad(
+  sessionId: string,
+  scratchpad: string,
+): Promise<void> {
+  await ensureSessionRuntime(sessionId);
+  await db.sessionRuntime.update(sessionId, {
+    scratchpad,
+    updatedAt: new Date().toISOString(),
+  });
+}

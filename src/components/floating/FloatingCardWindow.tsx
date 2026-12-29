@@ -36,7 +36,10 @@ export function FloatingCardWindow({ win }: FloatingCardWindowProps) {
   const activeSessionId = useTableStore((s) => s.activeSessionId);
   const location = useLocation();
 
-  const card = useLiveQuery(() => db.cards.get(win.cardId), [win.cardId]);
+  const card = useLiveQuery(
+    () => (win.cardId ? db.cards.get(win.cardId) : undefined),
+    [win.cardId],
+  );
   const activeSession = useLiveQuery(
     () => (activeSessionId ? db.sessions.get(activeSessionId) : undefined),
     [activeSessionId],

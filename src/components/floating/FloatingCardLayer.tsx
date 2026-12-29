@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useTableStore } from '../../store/useTableStore';
 import { FloatingCardWindow } from './FloatingCardWindow';
+import { FloatingScratchpadWindow } from './FloatingScratchpadWindow';
 
 export function FloatingCardLayer() {
   const windows = useTableStore((s) => s.windows);
@@ -21,7 +22,7 @@ export function FloatingCardLayer() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [windows, closeWindow]);
 
-  // Při otočení tabletu nebo změně velikosti okna hlídáme, aby karty neutekly mimo obrazovku
+  // Při otočení tabletu nebo změně velikosti okna hlídáme, aby okna neutekla mimo obrazovku
   useEffect(() => {
     if (windows.length === 0) return;
     const onResize = () => clampWindowsToViewport();
@@ -39,7 +40,11 @@ export function FloatingCardLayer() {
     <div className="pointer-events-none fixed inset-0 z-40">
       {windows.map((win) => (
         <div key={win.windowId} className="pointer-events-auto">
-          <FloatingCardWindow win={win} />
+          {win.kind === 'scratchpad' ? (
+            <FloatingScratchpadWindow win={win} />
+          ) : (
+            <FloatingCardWindow win={win} />
+          )}
         </div>
       ))}
     </div>

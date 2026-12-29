@@ -3,7 +3,8 @@ import { addCardToTray } from '../db/runtimeRepository';
 
 export interface FloatingWindow {
   windowId: string;
-  cardId: string;
+  kind: 'card' | 'scratchpad';
+  cardId?: string;
   x: number;
   y: number;
   width: number;
@@ -17,6 +18,7 @@ interface TableState {
   topZ: number;
   setActiveSession: (sessionId: string | null) => void;
   openCard: (cardId: string, options?: { pin?: boolean; addToTray?: boolean }) => void;
+  openScratchpad: () => void;
   closeWindow: (windowId: string) => void;
   closeCardWindow: (cardId: string) => void;
   closeUnpinned: () => void;
@@ -42,7 +44,8 @@ function computeInitialPosition(pinnedCount: number): {
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
 
   const width = Math.min(DEFAULT_WIDTH, Math.max(300, vw - 24));
-  const rightMargin = vw >= 768 ? TRAY_WIDTH_DESKTOP + 16 : 12;
+  // Odpovídá lg: breakpointu (1024 px) — na tabletu na výšku je panel zasouvací
+  const rightMargin = vw >= 1024 ? TRAY_WIDTH_DESKTOP + 16 : 12;
 
   const baseX = Math.max(12, vw - rightMargin - width);
   const baseY = HEADER_HEIGHT + 16;
@@ -75,7 +78,9 @@ export const useTableStore = create<TableState>((set, get) => ({
     }
 
     // Pokud už je karta otevřená, jen ji přeneseme navrch
-    const existing = windows.find((w) => w.cardId === cardId);
+    const existing = windows.find(
+      (w) => w.kind === 'card' && w.cardId === cardId,
+    );
     if (existing) {
       const nextZ = topZ + 1;
       set({
@@ -100,6 +105,7 @@ export const useTableStore = create<TableState>((set, get) => ({
 
     const newWin: FloatingWindow = {
       windowId: crypto.randomUUID(),
+      kind: 'card',
       cardId,
       x: pos.x,
       y: pos.y,
@@ -114,6 +120,39 @@ export const useTableStore = create<TableState>((set, get) => ({
     });
   },
 
+  openScratchpad: () => {
+    const { windows, topZ } = get();
+    const existing = windows.find((w) => w.kind === 'scratchpad');
+    if (existing) {
+      const nextZ = topZ + 1;
+      set({
+        topZ: nextZ,
+        windows: windows.map((w) =>
+          w.windowId === existing.windowId ? { ...w, zIndex: nextZ } : w,
+        ),
+      });
+      return;
+    }
+
+    const pos = computeInitialPosition(windows.length);
+    const nextZ = topZ + 1;
+    const newWin: FloatingWindow = {
+      windowId: crypto.randomUUID(),
+      kind: 'scratchpad',
+      x: pos.x,
+      y: pos.y,
+      width: pos.width,
+      zIndex: nextZ,
+      // Scratchpad se otevírá rovnou připnutý, aby ho nezavřel tap do scénáře
+      pinned: true,
+    };
+
+    set({
+      topZ: nextZ,
+      windows: [...windows, newWin],
+    });
+  },
+
   closeWindow: (windowId) =>
     set((state) => ({
       windows: state.windows.filter((w) => w.windowId !== windowId),
@@ -121,7 +160,9 @@ export const useTableStore = create<TableState>((set, get) => ({
 
   closeCardWindow: (cardId) =>
     set((state) => ({
-      windows: state.windows.filter((w) => w.cardId !== cardId),
+      windows: state.windows.filter(
+        (w) => !(w.kind === 'card' && w.cardId === cardId),
+      ),
     })),
 
   closeUnpinned: () =>
@@ -191,5 +232,8 @@ export const useTableStore = create<TableState>((set, get) => ({
       };
     }),
 
-  closeAllWindows: () => set({ windows: [] }),
+  closeAllWindows: () =>
+    set((state) => ({
+      windows: state.windows.filter((w) => w.kind === 'scratchpad'),
+    })),
 }));
