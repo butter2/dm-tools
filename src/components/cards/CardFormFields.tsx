@@ -1388,10 +1388,9 @@ function NoteFormFields({
           </div>
 
           <p className="text-xs text-stone-500 dark:text-stone-400">
-            Samotný obrázek nahraj výše v poli <strong>Obrázek karty</strong>{' '}
-            (nebo vlož přes <code>Ctrl+V</code>). Na připojených kartách se
-            automaticky zobrazí jako klikací náhled v sekci{' '}
-            <strong>Obrázky &amp; Mapy</strong>.
+            Samotný obrázek nahraj výše v poli <strong>Obrázek karty</strong>.
+            Na připojených kartách se automaticky zobrazí jako klikací náhled v
+            sekci <strong>Obrázky &amp; Mapy</strong>.
           </p>
         </div>
       )}

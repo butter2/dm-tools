@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ImagePlus,
@@ -64,26 +64,6 @@ export function CardImageInput({
       setProcessing(false);
     }
   };
-
-  // Podpora Ctrl+V ze schránky kdekoli v editoru karty (jen pokud schránka obsahuje obrázek)
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      for (const item of items) {
-        if (item.type.startsWith('image/')) {
-          const blob = item.getAsFile();
-          if (blob) {
-            e.preventDefault();
-            void processFile(blob, blob.name || 'vlozeny-obrazek');
-          }
-          break;
-        }
-      }
-    };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  });
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -186,11 +166,7 @@ export function CardImageInput({
             </button>
 
             <p className="w-full text-[11px] text-stone-400">
-              Nový obrázek můžeš také přetáhnout sem nebo vložit přes{' '}
-              <kbd className="rounded border border-stone-300 px-1 py-0.5 text-[10px] dark:border-stone-700">
-                Ctrl+V
-              </kbd>
-              .
+              Nový obrázek můžeš také přetáhnout přímo sem.
             </p>
           </div>
         </div>
@@ -217,7 +193,7 @@ export function CardImageInput({
           <div className="text-xs font-semibold text-stone-700 dark:text-stone-300">
             {processing
               ? 'Komprimuji obrázek…'
-              : 'Klikni pro výběr obrázku, přetáhni soubor nebo vlož Ctrl+V'}
+              : 'Klikni pro výběr obrázku nebo přetáhni soubor sem'}
           </div>
           <div className="text-[11px] text-stone-400">
             Automaticky se zmenší (max 1200 px, WebP) pro rychlý offline chod a
